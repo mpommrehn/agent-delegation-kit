@@ -8,16 +8,16 @@ resolve. Sections 1 to 7 and 9 are in the design.
 ## 8. Left to the builder
 
 File layout inside the data store, exact JSON field names beyond those
-above, the correction-signal patterns for the scan (tuned later by owner
+in the design's L0, the correction-signal patterns for the scan (tuned later by owner
 marks), how the retro generator splits script and model work, and the order
 of D2c to D2f after the first month of data.
 
 ## 8a. Calls made after the builder check (designer's calls, owner may override)
 
-A fresh builder read this document on 2026-11-08 and asked questions. Nine
+A fresh builder read the design on 2026-11-08 and asked questions. Nine
 calls below were settled by the designer; two went to the owner (section
-8b). Calls 3, 4, 6 and 7 were revised on 2026-11-10 by the review findings
-named in them.
+8b). Calls 1, 2, 3, 4, 6, 7 and 8 were revised on 2026-11-10 by the review
+findings named in them or mapped in section 11.
 
 1. **Job class.** The dispatcher writes `Job: <class>` as a line of the
    Agent call's prompt. Classes are defined in `routing.yaml`; the owner
@@ -44,7 +44,7 @@ named in them.
    the live rate is one pair a week (ADK-119).
 4. **Pre-dispatch gate behaviour.** Revised (U2): the budget is stated in
    turns, `Turns: N`; the legacy `Tool calls: N` and prose budgets are read
-   as in L1. A brief given as a file path is read from the file. No
+   as in the design's L1. A brief given as a file path is read from the file. No
    parseable budget is a WARN, never a deny (fail open). Only a parsed
    budget above the cap, a write asked of a read-only agent, or a
    browser-checker brief with no browser check is a FAIL. The escape hatch

@@ -69,7 +69,7 @@ Goals:
 Non-goals:
 
 - A general LLM benchmark. Tasks come from the owner's real work only.
-- Statistical certainty. Volume is about 80 dispatches in 7 weeks; the design
+- Statistical certainty. Volume is 83 kit-agent dispatches in the golden store (section 3); the design
   aims for decisions that are better than anecdote, not publishable.
 - Scoring the owner.
 - Running the eval on the Mac before the Windows PC works. The Windows PC is
@@ -211,16 +211,17 @@ with a one-line command:
 `kit-outcome <agent-id> accepted|partly|rejected|redone|abandoned [note]`.
 The retro lists any dispatch without one, and the owner can fill it.
 
-**Error log** (`errors.jsonl`, ADK-076). Three sources, one schema. Only
+**Error log** (`errors.jsonl`, ADK-076). Four sources, one schema. Only
 scripts write it: the owner's call through the prompt hook, the main
-session through `kit-error`, and the ledger script, which turns each
-subagent's "Errors I made" handback section into rows. No subagent writes
+session through `kit-error`, the ledger script, which turns each
+subagent's "Errors I made" handback section into rows, and a kit hook that
+fails open on its own bug. No subagent writes
 the log (finding B9): a read-only scanner has no business writing files, and
 an agent that can write the log can also edit its own entries.
 
 | Field | Values |
 |---|---|
-| source | `called` (owner), `confessed` (agent), `scan` (backstop) |
+| source | `called` (owner), `confessed` (agent), `scan` (backstop), `hook` (a kit hook's own fault) |
 | severity | 1 critical, 2 moderate, 3 trivial to annoying (owner's numbering); floor set by script, see below |
 | who_erred | main session or agent ID, plus model |
 | caught_by | checker, dispatcher-rule, agent-stop-loss, reviewer, owner, scan |
@@ -231,7 +232,9 @@ an agent that can write the log can also edit its own entries.
 Severity (finding A4, ADK-120): the scored party no longer sets its own. A
 script sets a floor from facts: anything pushed, live, or caught by the
 owner is at least 2; a public push, data loss or a live service affected is
-1. The confessor may raise a severity, never lower it. Rows from the scan
+1. The owner's own explicit level (`ERR1:` to `ERR3:`) is the severity and
+the floor does not apply to it, so an owner's ERR3 stays 3; a bare `ERR:` is
+2. The confessor may raise a severity, never lower it. Rows from the scan
 enter with severity null until the overread. A severity the owner raises is
 counted as a scored miss of the session that set it.
 
@@ -251,11 +254,13 @@ measurable.
   fresh suite run. Its open row is ADK-011.
 - Budgets are stated in turns, the unit of the agents' caps (finding U2).
   The brief template's Budget line becomes `Turns: N`. A legacy
-  `Tool calls: N` line is still parsed (D2b reads it) and compared with the
-  cap as an upper bound, with a WARN asking for turns. A budget given only in
-  prose, as in G-01's real brief, is read by a small set of patterns
-  ("about N tool calls", "N turns"); if none matches, the check WARNs and
-  does not deny. The patterns are the builder's call.
+  `Tool calls: N` line is still parsed (D2b reads it). A budget given only
+  in prose, as in G-01's real brief, is read by a small set of patterns
+  ("about N tool calls", "N turns"). A tool-call figure above the turns cap
+  is a FAIL, the answer G-01 expects; a turn can hold more than one call, so
+  this can deny a brief that would have fit, and the deny message asks for
+  the budget in turns (designer's call, owner may override). If no pattern
+  matches, the check WARNs and does not deny. The patterns are the builder's call.
 - New check, pre-dispatch: **brief budget exceeds the agent's cap.** Reads
   the brief's budget and the installed definition's `maxTurns`. FAIL when
   the budget is above the cap. First golden example (G-01 below).
@@ -270,8 +275,13 @@ measurable.
   executors, then these three checks; (3) the shadow-pair sampler (L4). A
   deny at step 2 ends the call before the sampler runs. It is idempotent on
   the `Pair:` line: a call that already carries a pair ID is recorded and
-  gated but never sampled again. One state location for everything, D3's
-  `~/.claude/agent-delegation-kit/state/<session_id>/`. It is shipped by
+  gated but never sampled again. One state location for the hooks, D3's
+  `~/.claude/agent-delegation-kit/state/`: a folder per `<session_id>` plus
+  one cross-session file for the sampler's decisions. This is working state,
+  not a record: the ledger script reads the brief snapshots from it (by
+  sha256) while it derives the ledger from the transcripts, and the
+  transcript stays authoritative for what was dispatched. Records live only
+  in the data store. It is shipped by
   D3b's `hooks/install-hooks.sh`, which prints the settings snippet and never
   edits a settings file. It denies on FAIL with a fixed message (IDs and
   counts only, DESIGN.md principle 3). Fails open on its own bug, like the
@@ -492,7 +502,8 @@ ADK-075's double-model share is kept at that floor; ADK-078's cap of 2 Fable
 live pairs a week is revised to replays plus this one pair (the designer's
 reading of ADK-119 change 3). A sampler script picks the dispatch, so the
 dispatcher cannot choose a favourable case. Its decision is sticky per brief
-hash (finding A11): the same brief sent again gets the same answer. For
+hash (finding A11): the same brief sent again, in any session, gets the same
+answer, because the decisions sit in the cross-session sampler file (L1). For
 reviews, the union of findings is confirmed or rejected one by one and each
 side is scored on real findings and false ones.
 
@@ -601,7 +612,8 @@ appendices.
 ## 7. Suggested gates (the plan decides)
 
 1. Live probes first (L1 list: Agent payload, UserPromptSubmit, deny on a
-   background dispatch, SubagentStop on a cut-off, PreCompact). Then L0
+   background dispatch, SubagentStop on a cut-off; plus PreCompact from L2
+   and whether a shell sees the session ID, 8a.6). Then L0
    records with the machine fields and profile row: dispatch-ledger script
    over the golden store (actual model, turns, cost, non-kit events),
    Contradictions tally, outcome command, `ERR` hook, `kit-error`, handback

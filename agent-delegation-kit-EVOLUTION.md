@@ -927,3 +927,10 @@ review finding to where it is resolved. Eight choices stay open with recommendat
 Stopped at a stop-loss: the revision is 793 lines against the brief's 700-line limit, so the reviewer pass and the HTML
 copy wait for the owner's choice on splitting it into a design and an appendix (ADK-135). Tests: 224 passed, 1 failed,
 the same untracked-file hygiene failure as last session (ADK-128), unrelated to this commit.
+
+2026-11-11, same session: the owner chose the split ("135 a, then run the reviewer"). The design keeps its intent,
+goals, evidence, architecture, decisions, constraints, gates and risks (650 lines); a companion appendices file takes
+the builder's calls, the owner's questions, the open choices, the unused-data list and the coverage table (163 lines).
+Section numbers stay as they were, so a reference such as "8a.3" still resolves, and a stub heading in the design points
+across. The split moved lines by range rather than rewriting, so no wording changed. One fresh reviewer then checked
+every fix item against both files.
