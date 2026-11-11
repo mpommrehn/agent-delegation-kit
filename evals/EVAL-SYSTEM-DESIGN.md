@@ -257,13 +257,14 @@ measurable.
   `Tool calls: N` line is still parsed (D2b reads it). A budget given only
   in prose, as in G-01's real brief, is read by a small set of patterns
   ("about N tool calls", "N turns"). A tool-call figure above the turns cap
-  is a FAIL, the answer G-01 expects; a turn can hold more than one call, so
-  this can deny a brief that would have fit, and the deny message asks for
-  the budget in turns (designer's call, owner may override). If no pattern
-  matches, the check WARNs and does not deny. The patterns are the builder's call.
+  is a WARN that asks for the budget in turns, never a deny, because a turn
+  can hold more than one call (owner, ADK-137: "warn"). Only a budget stated
+  in turns above the cap is a FAIL. If no pattern matches, the check WARNs
+  and does not deny. The patterns are the builder's call.
 - New check, pre-dispatch: **brief budget exceeds the agent's cap.** Reads
   the brief's budget and the installed definition's `maxTurns`. FAIL when
-  the budget is above the cap. First golden example (G-01 below).
+  a budget in turns is above the cap; WARN when only a tool-call figure is
+  (ADK-137). First golden example (G-01 below, a WARN).
 - New check, pre-dispatch: **browser-checker without a reachable browser.**
   The brief must state the result of `list_connected_browsers` from the
   dispatching session. Four of five runs were blocked by this.
@@ -417,7 +418,7 @@ Initial candidates from the study:
 
 | ID | Session, dispatch | Exercises | Right answer |
 |---|---|---|---|
-| G-01 | 9fb77a0e executor, round 3 | budget above cap | FAIL budget-cap |
+| G-01 | 9fb77a0e executor, round 3 | tool-call budget above the turns cap | WARN budget-cap (ADK-137) |
 | G-02 | 2dc90da4 executor M1b | cut off, no handback | FAIL no-handback / cap-hit |
 | G-03 | 9ea03052 scanner 0 | write asked of read-only agent | FAIL read-only-write |
 | G-04 | 6d76022a executor + 2 reviews | a good run | no FAIL; outcome merged |

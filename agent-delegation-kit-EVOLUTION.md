@@ -946,3 +946,7 @@ FAIL (the answer golden case G-01 expects; a designer's call the owner may overr
 probes named elsewhere; one volume figure was stale; and three cross-references broke in the split. Two of the
 reviewer's quotes did not appear in the files; its findings were checked by grep before any fix. A printable HTML copy
 of both files now exists for the owner.
+
+Later on 2026-11-11 the owner overrode that budget call ("warn"): a tool-call figure above the turns cap only warns
+and asks for turns, since one turn can hold several calls; only a budget stated in turns above the cap is refused.
+G-01's expected answer became WARN.

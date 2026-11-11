@@ -45,8 +45,8 @@ findings named in them or mapped in section 11.
 4. **Pre-dispatch gate behaviour.** Revised (U2): the budget is stated in
    turns, `Turns: N`; the legacy `Tool calls: N` and prose budgets are read
    as in the design's L1. A brief given as a file path is read from the file. No
-   parseable budget is a WARN, never a deny (fail open). Only a parsed
-   budget above the cap, a write asked of a read-only agent, or a
+   parseable budget is a WARN, never a deny (fail open). Only a budget
+   in turns above the cap (a tool-call figure only WARNs, ADK-137), a write asked of a read-only agent, or a
    browser-checker brief with no browser check is a FAIL. The escape hatch
    is in 8b.
 5. **Golden cases on a machine without the store.** `tests/run-tests.sh`
