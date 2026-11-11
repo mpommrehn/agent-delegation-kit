@@ -901,3 +901,29 @@ evidence-selection finding were dispatched. A docs check found that a PreCompact
 compaction also fires after about an hour idle, so a mechanical pre-compaction checkpoint is possible. The dispatcher
 confessed that it normalized the two finding lists while knowing which model wrote which, an instance of the blinding
 leak the reviewers had flagged.
+
+## 2026-11-10 (6ad62f18): revising the eval-system design
+
+Goal, from the session brief: turn the eval-system design draft into the approved design by applying the merged
+25-item fix list from the first blind pair, keep the items still awaiting the owner marked open, and give the owner a
+printable HTML copy. The owner confirmed the restated task ("all good, proceed").
+
+Before writing, two facts the draft rested on were checked by script against the frozen golden store, because the last
+session's confessed error was a scanner claim copied into the design unchecked. All 92 subagent transcripts carry the
+model that ran on their assistant records, so the draft's resolution chain for the model was dropped and the ledger
+reads the actual model directly. The reviewer finding that called the dispatch counts too low turned out to be counting
+Agent calls (107) where the draft counted distinct agent IDs (92: 83 kit, 9 non-kit); the design now names both and
+leaves the 15-call gap as an unverified item for the first ledger script.
+
+What changed in the design: records gain machine fields and a per-machine profile row now, so the Mac joins later
+without a migration; cost becomes summed usage fields with a price-weighted figure; budgets move to turns; subagents
+confess only in their handback and only scripts write the error and findings logs; one Agent hook runs record, gate and
+sampler in that order, reconciled with the earlier hook design; the retro is rewritten in place at every decision reply
+instead of once at the end; the claims the owner checks are drawn by script, weighted and seeded, with a severity floor
+the confessor can raise but not lower; and the prospective layer now learns mainly from replaying past reviews and
+scans in a sandbox, graded by git history, with one live blind pair a week as the control. A coverage table maps every
+review finding to where it is resolved. Eight choices stay open with recommendations.
+
+Stopped at a stop-loss: the revision is 793 lines against the brief's 700-line limit, so the reviewer pass and the HTML
+copy wait for the owner's choice on splitting it into a design and an appendix (ADK-135). Tests: 224 passed, 1 failed,
+the same untracked-file hygiene failure as last session (ADK-128), unrelated to this commit.
