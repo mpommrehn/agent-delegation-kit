@@ -934,3 +934,15 @@ the builder's calls, the owner's questions, the open choices, the unused-data li
 Section numbers stay as they were, so a reference such as "8a.3" still resolves, and a stub heading in the design points
 across. The split moved lines by range rather than rewriting, so no wording changed. One fresh reviewer then checked
 every fix item against both files.
+
+The reviewer confirmed all 25 items were covered (23 applied, two open with their rows) and that the coverage table
+pointed to the right places, then found eight new contradictions the revision had introduced. The worst: the severity
+floor ("anything caught by the owner is at least 2") would have silently raised every owner-called ERR3 to 2, so the
+owner's own trivial-error label could never stick. Fixed so an explicit owner level wins. The others: a hook's own
+fault had no source value in the error log; the hooks' state folder read as a second record store, now named working
+state with the transcript authoritative; sampler stickiness lived per session, so a brief resent in a new session
+could be sampled again; a tool-call budget above the turns cap was a WARN in one place and a FAIL in another, now a
+FAIL (the answer golden case G-01 expects; a designer's call the owner may override); the gate-1 probe list missed two
+probes named elsewhere; one volume figure was stale; and three cross-references broke in the split. Two of the
+reviewer's quotes did not appear in the files; its findings were checked by grep before any fix. A printable HTML copy
+of both files now exists for the owner.
