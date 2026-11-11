@@ -950,3 +950,10 @@ of both files now exists for the owner.
 Later on 2026-11-11 the owner overrode that budget call ("warn"): a tool-call figure above the turns cap only warns
 and asks for turns, since one turn can hold several calls; only a budget stated in turns above the cap is refused.
 G-01's expected answer became WARN.
+
+The owner then settled the size stop-loss (ADK-136 a): the brief template now asks an agent to project the final size
+before starting, to check at the limit and continue only within 10% of it, and to stop at 125% however close to done,
+with a purely mechanical remedy such as moving whole sections allowed without waiting. The analysis behind it: nothing
+was lost by checking late, since the split was a move of whole sections, but the overrun was predictable from the start
+(463 lines plus 25 items at about 13 lines each). The owner also chose to rename one earlier example project to a
+neutral stand-in, history included; that work is briefed for its own session.

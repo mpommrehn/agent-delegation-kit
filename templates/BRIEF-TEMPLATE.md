@@ -111,6 +111,15 @@ run. Then a cut-off at the cap loses at most one step.
   previous fix, stop and write up the state.
 - The same error blocks you twice: stop and write it up. Do not retry.
 - Never weaken a test or skip a check to reach green.
+- A size limit (lines, pages, findings) is checked as the work grows, not at
+  the end. Before starting, project the final size: current size plus items
+  times lines per item; if the projection lands over, say so before the
+  work starts. At the limit, finish the current unit, commit and re-project;
+  continue only if the projection stays within 10% of the limit. At 125% of
+  the limit, stop however close to done. A purely mechanical remedy (moving
+  whole sections, no rewording) may be done and reported; a trim waits for
+  the dispatcher. Commit per unit, so a stop hands over a committed file and
+  names the section it stopped at.
 
 **Return.** What the final report must contain, and its length limit. For a
 `scanner`: conclusions and the commands behind the figures, never raw lines.
