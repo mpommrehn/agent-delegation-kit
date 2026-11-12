@@ -392,7 +392,20 @@ is analysed: date, section, what changed, why, and whether any outcome data had 
 
 | Date | Section | Change | Why | Outcome data seen? |
 |---|---|---|---|---|
-| | | none yet | | |
+| 2026-11-12 | 11 | ADK-157, 158, 160 and 162 answered as registered; their OPEN marks are closed. ADK-161: the proof is an OpenTimestamps stamp of this file's sha256. Version 1.0 was stamped on 2026-11-12; every later version is stamped the day it is committed, and the proof files are published with the repository. | Owner's answers | no |
+| 2026-11-12 | 9 | Owner consistency: 20 rows are re-rated at day 8 (was 10, ADK-159). Which marks are re-rated is **OPEN**, ADK-164. The ordinary daily overread may also carry up to 2 pairs, on top of the blind-grading time. | Owner's answers | no |
+| 2026-11-12 | 5, 6 | The single confession rate is replaced by: confession recall (of errors another detector found, the share the agent had confessed first), per severity level; confession precision (confessed items the owner marks real at severity 1 or 2, over confessed items); and the count of severity-3 confessions per arm. The marker sets severity, never the confessor. The brief's wording on confession is the same in both arms and states no weights. | An agent can confess trivia to look honest | no |
+| 2026-11-12 | 5, 6 | Arms are compared only on detectors applied equally to both: scripts, history and the owner's blind marks. Errors that need use to surface (owner-called, reviewer-found, escaped) and outcome records are shown for the used arm in their own column, never as a paired difference. | They can arise only for the arm the work used | no |
+| 2026-11-12 | 4, 5 | Each dispatch gets an outcome record, by script where possible: output used, accepted, rejected or redone; cap hit; for reviews, each finding fixed, dismissed or deferred. | Not recorded before | no |
+| 2026-11-12 | 4, 5 | Both arms are dispatched at once, or the first arm is drawn at random and logged. The cache-read and cache-write split is recorded per arm, and cost is also reported with cached tokens priced as uncached, as a sensitivity line. | The second run can be cheaper for reasons unrelated to the model | no |
+| 2026-11-12 | 4, 12 | The sampler row, written before the draw, gains: origin (work-driven, study-driven, about the study itself) and the dispatcher's actual model. Reports give counts per origin, a sensitivity line without the last two origins, daily dispatch counts against the pre-sprint rate, and a split of pairs whose dispatcher is the same model as an arm. New threat for section 12: the dispatcher that writes every brief is of the family under test. | Tasks can be made to feed the study; a brief can favour its writer's own model | no |
+| 2026-11-12 | 9 | Per pair, the owner records whether he saw the used output or its effects before marking (yes or no) and a 1 to 3 confidence on the model guess. Reports add a sensitivity line without the yes pairs. Review pairs are judged before use where the work can wait. | Use before judging unblinds a live pair | no |
+| 2026-11-12 | 7 | Q2 below the bootstrap thresholds: the ratio is shown with a pair-level bootstrap labelled "ignores clustering". Resamples with no accepted output in an arm are counted; above 5% of resamples, no interval is shown. | No interval was defined for day 8 | no |
+| 2026-11-12 | 11 | Before marking, the sha256 of both captured outputs and of the mapping is appended to a log, and that log is OpenTimestamps-stamped daily. Each report publishes a per-pair row table (no transcript text) and the analysis script with its commit and seed. The script is written and tested on simulated data before the first confirmatory pair. | An outsider could check the plan's date but not the data | no |
+
+"Outcome data seen?" is "no" where no confirmatory pair existed; the pilot pairs P-001 and P-002 had
+been seen. Version 1.1 is this file after the 2026-11-12 rows. **OPEN** at version 1.1: ADK-121, 153,
+163 (the newest model version as an arm), 164 (what the re-rate re-marks), 165 (same-model control pairs).
 
 ## 15. Sources and prior work
 

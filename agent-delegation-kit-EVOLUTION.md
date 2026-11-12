@@ -1034,3 +1034,20 @@ the confirmatory family and its correction are listed exactly; the exact interva
 small counts; the owner sees no per-model estimates between publishes, since he is also the judge; and the
 second publish is set by date alone. Not fixed, and said so in the document: the registration still has no
 public timestamp, and seven register rows are open inside it.
+
+Continued 2026-11-12, same session. The owner answered six of the open rows: the review acceptance rule,
+separate supervision columns, the date-only second publish and the both-fresh replay rule stand as
+registered; the consistency re-rate grows to 20 rows; the public proof is an OpenTimestamps stamp, and
+version 1.0 was stamped that day. He also relayed an outside question: an agent can confess trivial errors
+to look honest. He asked what else would make the plan hold up, and allowed a third independent review.
+The registered pairing draw was applied to that review's brief and came out unpaired (76 against a
+threshold of 40), so one reviewer ran. Its ten findings, all taken: live pairs unblind themselves once
+the used output is acted on; the first fix for confession gaming had its severity threshold inverted;
+errors that need use to surface exist only for the used arm, so they cannot be a paired difference; the
+dispatcher writing every brief is of the family under test; nothing recorded why a task existed, so tasks
+could be made to feed the study; an outsider could check the plan's date but not the data; the cost ratio
+had no interval defined for small counts. Version 1.1 records these as ten entries in the deviations log,
+written before any confirmatory pair. Left for the owner: same-model control pairs as a noise floor, which
+marks the re-rate covers, and whether the newest model version joins as a confirmatory arm. An error of
+the session's own: the reviewer was told the owner's two pairs per overread were his whole capacity, when
+he had offered them on top of the blind-grading time; the log entry states it correctly.
