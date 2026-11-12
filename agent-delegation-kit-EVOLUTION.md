@@ -987,3 +987,50 @@ day, a literature check before the first post, severity anchors plus a re-rate f
 session writes the pre-registration from a brief written here. Judges from another model family are still open:
 the session's lean is Claude-family judging for portability plus a small cross-family panel that measures how much
 Claude favours Claude, which a single-family design cannot measure.
+
+## 2026-11-11 (a710c44f): the measurement plan is fixed before the data
+
+The owner's goal for this session, from the brief the previous session wrote: "Fix, before the data comes in,
+exactly what the kit eval sprint measures, how it is judged, how it is analysed and what it may claim." The
+result is `evals/PREREGISTRATION.md`, a dated pre-registration written by a Fable 5.2 main session.
+
+What it fixes: two primary questions (the paired difference in acceptance, and cost per accepted output as a
+ratio of sums), two model comparisons and four job classes named in advance, a pairing rule driven by the brief's
+hash so the dispatcher cannot pick favourable cases, what counts as an exclusion (a cap hit does not), one
+results table shell, clustered and bootstrapped intervals on paired differences, a fixed day-8 report with no
+significance wording, and a deviations log. Pilot pairs, including the review of the document itself, enter no
+estimate.
+
+Findings that shaped it. The earlier rough power figures held up as a normal approximation, but the exact test
+is weaker: at 30% disagreeing pairs, 100 pairs give 0.75 power for a 15-point difference, and 30 pairs can only
+see a difference near 30 points. So the first report is an estimate with a wide interval and the document says
+so. The routing rule "six clean replays" bounds a miss rate only below 39%. A literature check by a research
+subagent confirmed the statistics paper the owner was pointed to and placed its "969 questions" figure as an
+illustrative example; one of three recent judge-bias papers had been withdrawn and is not cited; and cost per
+successful output is already a published metric, so the novelty claim was narrowed to the combination and to
+"we found no prior study", never "nobody has".
+
+On judges from another model family, the recommendation (the owner decides): no AI judge sets a primary outcome,
+which is what makes the design portable to a single vendor; and because both arms of every comparison come from
+one family, another family does not separate them. The rule that matters is that a judge is never an arm's own
+model. A three-judge panel is a secondary instrument to run after day 8 on stored blind pairs, since judging can
+be replayed and collection cannot.
+
+Left open for the owner: the rule for an "accepted" review, whether supervision cost is folded into the cost
+figure, the size of his own consistency check, the trigger for the second publish, and a public timestamp for the
+registration while the repository cannot be pushed. The draft was sent to two reviewer models under one brief,
+with a script holding the labels, as the second blind pair for the owner to judge.
+
+That review changed the plan more than the literature did. Each reviewer wrote to a file under a random name and
+handed back only the name; a script read the model from each transcript, assigned the labels and kept the
+mapping, so the session fixed the draft without knowing who said what. Both reviewers found, independently, that
+a replay as the design describes it is not a pair: only the challenger is re-run, and later history confirms the
+original's findings because they were acted on. The plan now counts a replay only when both models run fresh on
+the past task, and puts challenger-against-original comparisons in a table of their own; that narrows the
+design's replay engine and is the owner's call. Other fixes from the review: an empty review no longer passes
+the acceptance rule; every brief's hash and tags are logged before the pairing draw, so rewording a brief cannot
+re-roll it; rework cost left the primary cost figure, because only the output that was used ever gets reworked;
+the confirmatory family and its correction are listed exactly; the exact interval replaces the bootstrap at
+small counts; the owner sees no per-model estimates between publishes, since he is also the judge; and the
+second publish is set by date alone. Not fixed, and said so in the document: the registration still has no
+public timestamp, and seven register rows are open inside it.
