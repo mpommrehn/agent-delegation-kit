@@ -957,3 +957,33 @@ with a purely mechanical remedy such as moving whole sections allowed without wa
 was lost by checking late, since the split was a move of whole sections, but the overrun was predictable from the start
 (463 lines plus 25 items at about 13 lines each). The owner also chose to rename one earlier example project to a
 neutral stand-in, history included; that work is briefed for its own session.
+
+## 2026-11-11 (c4554faf): an example project renamed, and the eval work becomes the top goal
+
+At the owner's request, the private project the kit was first used on is being renamed to a neutral stand-in, a
+private device-monitoring project, at the tip and through the whole history; the lessons about delegation stay word
+for word. Step one, a read-only map of every file, patch and commit message, is done; the edits, the history rewrite
+and the push are still to come. The map found one tell the brief's term list had missed, so the list grew by a word.
+
+The owner then asked whether the clean-up was feeding the eval work. It was not, and the miss was close to costly:
+the session had recommended deleting a stale agent branch without reading it, and the branch held the checker's
+brief parsing and budget warning, which the eval design says to merge. Nothing was deleted. The owner called it a
+severity-1 error and asked for a standing change: before and during any task, ask what it can feed elsewhere and
+propose that unprompted. Two proposals are open: a short goals file read at session start with a "Feeds" line in
+task framing, and a mechanical look-before-delete guard. His decisions for the scrub: keep the branch and rewrite
+it too; record a map from old commit IDs to new ones and keep the pre-rewrite copy locally, because the replay plan
+and grading by git history both use the old IDs; run two model pairs inside the scrub where a script knows the
+right answer (a scan pair and a review pair); and add record conventions to the brief template (a job class line,
+a pair line, a budget in turns, an "Errors I made" section) so every dispatch from now on is usable as eval data.
+
+The owner also set the eval trials as the top goal for about eight days, outranking other work three to one:
+30 to 200 blind dual-agent samples with his judging, a pre-registered measurement plan, short public posts along
+the way and an article at the end. Pushback he accepted: at that sample size the honest claim is the harness, the
+protocol and early estimates with intervals, not a verdict on which model is better (by the session's rough
+arithmetic, about 100 pairs detect a 15-point difference); his judging hours, not tokens, limit the sample, so
+pairs graded by script and replays graded by git history carry most of it, and the replay engine moves from last
+to second. Decided: pair every script-gradable dispatch and about 40% of judged ones, 1 to 1.5 hours of judging a
+day, a literature check before the first post, severity anchors plus a re-rate for his own consistency. A Fable 5.2
+session writes the pre-registration from a brief written here. Judges from another model family are still open:
+the session's lean is Claude-family judging for portability plus a small cross-family panel that measures how much
+Claude favours Claude, which a single-family design cannot measure.
