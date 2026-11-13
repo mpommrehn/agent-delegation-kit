@@ -402,10 +402,13 @@ is analysed: date, section, what changed, why, and whether any outcome data had 
 | 2026-11-12 | 9 | Per pair, the owner records whether he saw the used output or its effects before marking (yes or no) and a 1 to 3 confidence on the model guess. Reports add a sensitivity line without the yes pairs. Review pairs are judged before use where the work can wait. | Use before judging unblinds a live pair | no |
 | 2026-11-12 | 7 | Q2 below the bootstrap thresholds: the ratio is shown with a pair-level bootstrap labelled "ignores clustering". Resamples with no accepted output in an arm are counted; above 5% of resamples, no interval is shown. | No interval was defined for day 8 | no |
 | 2026-11-12 | 11 | Before marking, the sha256 of both captured outputs and of the mapping is appended to a log, and that log is OpenTimestamps-stamped daily. Each report publishes a per-pair row table (no transcript text) and the analysis script with its commit and seed. The script is written and tested on simulated data before the first confirmatory pair. | An outsider could check the plan's date but not the data | no |
+| 2026-11-12 | 3 | Version 1.2. In comparison C2 the Fable arm is Fable 5.2; Fable 5.1 is no longer an arm (ADK-163), and the confirmatory family stays at four tests. Up to 5 pairs in the first week use it. A 5.2 arm runs only under a 5.2 dispatcher, so each such pair falls in the "dispatcher is the same model as an arm" split. | Owner's answer; no confirmatory pair with either version existed | no |
+| 2026-11-12 | 3, 6 | Version 1.2. Same-model control pairs (ADK-165): the routed model runs twice on one brief. 4 in the first week, 2 per comparison, growing to 6 to 8 per comparison by 2027-01-15. They are labelled, mixed in and judged like any pair, and the owner is not told which pairs they are. Their discordant share, preference split and guess rate are reported beside every difference as the noise floor; they enter no estimate of a difference. | Nothing sized a difference against run-to-run and judge noise | no |
+| 2026-11-12 | 9 | Version 1.2. Second rater (ADK-166): the owner asks one other person. If she agrees, she marks 10 stored blind pairs after day 8 and kappa against the owner is reported. Each report says whether this happened. | The owner is the sole judge | no |
 
 "Outcome data seen?" is "no" where no confirmatory pair existed; the pilot pairs P-001 and P-002 had
-been seen. Version 1.1 is this file after the 2026-11-12 rows. **OPEN** at version 1.1: ADK-121, 153,
-163 (the newest model version as an arm), 164 (what the re-rate re-marks), 165 (same-model control pairs).
+been seen. Version 1.1 is this file after the first ten 2026-11-12 rows; version 1.2 adds the three
+rows marked so. **OPEN** at version 1.2: ADK-121, 153, 164 (what the re-rate re-marks).
 
 ## 15. Sources and prior work
 

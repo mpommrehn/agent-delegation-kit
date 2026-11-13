@@ -1051,3 +1051,14 @@ written before any confirmatory pair. Left for the owner: same-model control pai
 marks the re-rate covers, and whether the newest model version joins as a confirmatory arm. An error of
 the session's own: the reviewer was told the owner's two pairs per overread were his whole capacity, when
 he had offered them on top of the blind-grading time; the log entry states it correctly.
+
+Later on 2026-11-12, same session: version 1.2. The owner chose same-model control pairs (four in the
+first week), committed to asking one other person to rate a subsample (he puts the chance at one in
+four, and not before day 10), and ruled that the newest Fable version replaces the older one wherever
+Fable is used, five uses in the week. Three more deviations-log rows record this; no confirmatory pair
+existed. A transcript check showed that subagents inherit the newest version from a main session started
+on it. The owner also asked how to learn from errors that only surface through use, which the plan had
+just removed from the paired comparison: could the alternative model have avoided them? The proposal
+keeps them out of the comparison (they are selected because one model failed) and instead replays the
+frozen brief three ways, same model, other model, same model with the fix, to sort the cause into model,
+brief or chance. It is a register row, not built.
