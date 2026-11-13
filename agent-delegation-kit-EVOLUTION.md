@@ -1062,3 +1062,17 @@ just removed from the paired comparison: could the alternative model have avoide
 keeps them out of the comparison (they are selected because one model failed) and instead replays the
 frozen brief three ways, same model, other model, same model with the fix, to sort the cause into model,
 brief or chance. It is a register row, not built.
+
+## 2026-11-12 (ac0e471e): the Fable shortcut is pinned, and checked from every kind of session
+
+The owner asked for "a simple test that launches Fable and determine which Fable version is launched:
+5.1 or 5.2". Two days earlier a subagent asked for "fable" from an Opus session had run the older
+version. The check read the model the API reported, never the model's own answer: the usage block of a
+headless run and the model field of each subagent transcript row. Every route now ran the newer version:
+a main session started on the shortcut, a subagent from an Opus session, and later one from a Sonnet
+session. The owner approved pinning the shortcut in the user settings anyway, as insurance against the
+shortcut moving again. A plain "it still says 5.2" would not have shown the pin works, since 5.2 was
+already the default, so the test pointed the setting at the older version for one run and saw the model
+follow; a shell variable could not override it. The owner also approved recording the reported model next
+to the requested one on every eval run, since the same request had given two different models in two
+days. That belongs in the capture tool, which does not exist yet.
