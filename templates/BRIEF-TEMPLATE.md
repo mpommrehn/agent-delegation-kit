@@ -39,6 +39,11 @@ made that the agent must not reopen. Keep facts and decisions apart: the agent
 keeps to your decisions, but a fact you state may be wrong, and an agent that
 finds evidence against it should say so.
 
+If the work is in a git repository, name its absolute path and tell the agent
+to run git commands from there. A read-only agent started in a parent folder
+that is not a repository cannot tell tracked files from ignored ones, and it
+will say so instead of checking.
+
 **Files in scope.** The files the agent may change. Everything else is out of
 scope, and needing one is a reason to stop and report.
 

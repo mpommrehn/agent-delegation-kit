@@ -210,6 +210,19 @@ Environment, not agent behavior; fixed by starting sessions in the correctly
 cased directory. A check could flag the harness refusal as an error result,
 but it would only restate what the dispatcher already saw.
 
+### F13. Reviewer outside the repository
+
+- 2026-11-07: a `reviewer` asked for a narrative review of a project's
+  evolution log was started in the working root, which is not a git
+  repository. It reported that it could not separate tracked files from
+  gitignored ones, so its privacy greps may have covered files that never
+  ship. Low. The review itself was good: it found a heading-and-date mix, a
+  stale runbook header and undefined terms that the maker had passed over.
+
+Brief, not agent behavior; the brief named the repository but not that git
+must run from it. Fixed in `templates/BRIEF-TEMPLATE.md` (Context). The brief
+is kept as `examples/reviewer-brief-narrative-review.md`.
+
 ## Main-session incidents
 
 Found by the same scan. Neither is a delegation failure.
