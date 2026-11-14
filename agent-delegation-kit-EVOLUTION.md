@@ -1076,3 +1076,7 @@ already the default, so the test pointed the setting at the older version for on
 follow; a shell variable could not override it. The owner also approved recording the reported model next
 to the requested one on every eval run, since the same request had given two different models in two
 days. That belongs in the capture tool, which does not exist yet.
+
+## 2026-11-13, session 79d5edad (from another project): a reviewer outside the repository
+
+A session in another project dispatched `reviewer` for a narrative review of an evolution log before that repository went public. The review was good: it found a heading-and-date mix, a stale runbook header and undefined terms that the writing session had passed over. But the agent started in the working root, which is not a git repository, and reported that it could not tell tracked files from ignored ones. The owner chose to fold the lesson into the kit (ADK-177): the brief template's Context now says to name the repository's absolute path and run git from there, failures.md gains F13, and the brief is kept, generalized, as `examples/reviewer-brief-narrative-review.md`. Committed, not pushed.
