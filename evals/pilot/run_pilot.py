@@ -350,6 +350,8 @@ def cmd_run(a):
         sys.exit("refusing: scratch is under an instruction file (%s); arms would load it"
                  % os.path.basename(found))
     tasks = read_jsonl(a.tasks)
+    for t in tasks:                      # a relative brief path is relative to the task list
+        t["brief_file"] = os.path.join(os.path.dirname(os.path.abspath(a.tasks)), t["brief_file"])
     if a.only:
         tasks = [t for t in tasks if t["task_id"] in a.only]
     data = os.path.dirname(os.path.abspath(a.results))
