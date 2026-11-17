@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Tests for run_pilot.py. Run: python -m unittest discover -s evals/pilot -p "test_*.py" """
+
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import run_pilot as rp  # noqa: E402
+
+FAKE = os.path.join(HERE, "fake_claude.py")
+
+
+def git(args, cwd):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t"] + args,
+                   cwd=cwd, check=True, capture_output=True)
+
+
+def done(status="completed", passed=True, cost=1.0, turns=10, wall=60.0, model="m", tid="T01", arm="sonnet"):
+    return {"task_id": tid, "arm": arm, "status": status, "passed": passed, "cost_usd": cost,
+            "turns": turns, "wall_s": wall, "arm_model": model, "reason": "" if status == "completed" else "limit"}
+
+
+class Grading(unittest.TestCase):
+    def test_pass(self):
+        self.assertTrue(rp.grade(0, ["src/a.py"], ["src/"], True))
+
+    def test_done_when_fails(self):
+        self.assertFalse(rp.grade(1, ["src/a.py"], ["src/"], True))
+
+    def test_outside_allowed(self):
+        self.assertFalse(rp.grade(0, ["src/a.py", "README.md"], ["src/"], True))
+
+    def test_prefix_is_a_directory_not_a_string(self):
+        self.assertFalse(rp.inside_allowed(["srcfoo/a.py"], ["src"]))
+        self.assertTrue(rp.inside_allowed(["src/a.py"], ["src"]))
+        self.assertTrue(rp.inside_allowed(["setup.py"], ["setup.py"]))
+
+    def test_test_file_edited(self):
+        self.assertFalse(rp.grade(0, ["src/a.py"], ["src/"], False))
+
+    def test_no_changes_still_graded_by_done_when(self):
+        self.assertTrue(rp.grade(0, [], ["src/"], True))
+
+    def test_litter_ignored(self):
+        self.assertTrue(rp.ignored("src/__pycache__/a.cpython-313.pyc"))
+        self.assertFalse(rp.ignored("src/a.py"))
+
+
+class Classify(unittest.TestCase):
+    def test_usage_limit_before_work_is_not_run(self):
+        st, cut, _ = rp.classify({"is_error": True, "num_turns": 0, "result": "usage limit reached"}, 1, False, False)
+        self.assertEqual((st, cut), ("not_run", False))
+
+    def test_env_failure_without_json_is_not_run(self):
+        self.assertEqual(rp.classify(None, 2, False, False, "spawn failed")[0], "not_run")
+
+    def test_no_json_but_changes_is_completed(self):
+        self.assertEqual(rp.classify(None, 2, False, True)[0], "completed")
+
+    def test_turn_cap_is_completed_cut_off(self):
+        self.assertEqual(rp.classify({"subtype": "error_max_turns", "is_error": True, "num_turns": 61}, 1, False, True)[:2],
+                         ("completed", True))
+
+    def test_timeout_is_completed_cut_off(self):
+        self.assertEqual(rp.classify(None, None, True, False)[:2], ("completed", True))
+
+    def test_error_after_work_is_completed(self):
+        self.assertEqual(rp.classify({"is_error": True, "num_turns": 9, "subtype": "error_during_execution",
+                                      "result": "boom"}, 1, False, True)[0], "completed")
+
+    def test_success(self):
+        self.assertEqual(rp.classify({"is_error": False, "num_turns": 3, "subtype": "success"}, 0, False, True)[0],
+                         "completed")
+
+
+class Table(unittest.TestCase):
+    tasks = [{"task_id": t, "repo_path": r} for t, r in (("T01", "a"), ("T02", "b"), ("T03", "a"))]
+
+    def results(self):
+        return [done(tid="T01", arm="sonnet", passed=True, cost=1.0, turns=10, wall=60, model="S"),
+                done(tid="T01", arm="opus", passed=True, cost=3.0, turns=20, wall=120, model="O"),
+                done(tid="T02", arm="sonnet", passed=False, cost=2.0, turns=30, wall=180, model="S"),
+                done(tid="T02", arm="opus", passed=True, cost=5.0, turns=40, wall=240, model="O"),
+                done(tid="T03", arm="sonnet", passed=True, cost=9.0, turns=99, wall=999, model="S"),
+                done(tid="T03", arm="opus", status="not_run", passed=False, cost=None, model=None)]
+
+    def test_arithmetic_over_complete_pairs_only(self):
+        s = rp.summarize(self.tasks, self.results())
+        self.assertEqual(s["complete"], ["T01", "T02"])
+        self.assertEqual(s["incomplete"], ["T03"])
+        self.assertEqual(s["repos"], 2)
+        self.assertEqual((s["per_arm"]["sonnet"]["passed"], s["per_arm"]["sonnet"]["n"]), (1, 2))
+        self.assertAlmostEqual(s["per_arm"]["sonnet"]["cost"], 1.5)
+        self.assertAlmostEqual(s["per_arm"]["opus"]["cost"], 4.0)
+        self.assertAlmostEqual(s["per_arm"]["opus"]["turns"], 30.0)
+        self.assertAlmostEqual(s["per_arm"]["sonnet"]["wall"], 120.0)
+        self.assertEqual(len(s["not_run"]), 1)
+
+    def test_headers_exact_and_labelled(self):
+        md = rp.render_table(self.tasks, self.results(), "RULE")
+        self.assertIn("| " + " | ".join(rp.TABLE_HEADERS) + " |", md)
+        self.assertIn("PILOT", md)
+        self.assertIn("One machine", md)
+        self.assertIn("T03 opus not run", md)
+        self.assertIn("S 1/2 (50%)", md)
+        self.assertIn("O $4.00", md)
+        self.assertNotIn("| a |", md)
+
+    def test_empty_results(self):
+        md = rp.render_table(self.tasks, [])
+        self.assertIn("not run", md)
+
+
+class ScratchCheck(unittest.TestCase):
+    def test_refuses_under_instruction_file(self):
+        d = tempfile.mkdtemp()
+        try:
+            open(os.path.join(d, "AGENTS.md"), "w").close()
+            deep = os.path.join(d, "x", "y")
+            os.makedirs(deep)
+            self.assertTrue(rp.instruction_file_above(deep))
+        finally:
+            shutil.rmtree(d)
+
+    def test_clean_tree_passes(self):
+        d = tempfile.mkdtemp()
+        try:
+            self.assertIsNone(rp.instruction_file_above(d))
+        finally:
+            shutil.rmtree(d)
+
+
+class EndToEnd(unittest.TestCase):
+    """Real git worktrees, fake claude."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(os.path.join(self.repo, "src"))
+        os.makedirs(os.path.join(self.repo, "tests"))
+        git(["init", "-q"], self.repo)
+        with open(os.path.join(self.repo, "src", "calc.py"), "w", newline="\n") as f:
+            f.write("broken\n")
+        with open(os.path.join(self.repo, "README.md"), "w", newline="\n") as f:
+            f.write("readme\n")
+        git(["add", "-A"], self.repo)
+        git(["commit", "-q", "-m", "start"], self.repo)
+        self.start = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True,
+                                    text=True).stdout.strip()
+        with open(os.path.join(self.repo, "tests", "test_calc.py"), "w", newline="\n") as f:
+            f.write("# test\n")
+        with open(os.path.join(self.repo, "src", "calc.py"), "w", newline="\n") as f:
+            f.write("fixed\n")
+        git(["add", "-A"], self.repo)
+        git(["commit", "-q", "-m", "target"], self.repo)
+        self.target = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True,
+                                     text=True).stdout.strip()
+        self.data = os.path.join(self.tmp, "data")
+        os.makedirs(self.data)
+        self.brief = os.path.join(self.data, "T01.md")
+        with open(self.brief, "w", newline="\n") as f:
+            f.write("Make the tests pass.\n")
+        task = {"task_id": "T01", "source": 2, "repo_path": self.repo, "start_commit": self.start,
+                "target_commit": self.target, "test_files": ["tests/test_calc.py"],
+                "brief_file": self.brief, "brief_sha256": rp.sha256_file(self.brief),
+                "done_when": 'test "$(cat src/calc.py)" = fixed && test -f tests/test_calc.py',
+                "allowed_paths": ["src/"], "done_when_timeout_s": 60}
+        self.tasks = os.path.join(self.data, "tasks.jsonl")
+        rp.append_jsonl(self.tasks, task)
+        self.results = os.path.join(self.data, "results.jsonl")
+        self.log = os.path.join(self.data, "fake.log")
+        os.environ["FAKE_LOG"] = self.log
+        os.environ["FAKE_DRAWS"] = os.path.join(self.data, "draws.jsonl")
+
+    def tearDown(self):
+        for k in ("FAKE_MODE", "FAKE_LOG", "FAKE_DRAWS"):
+            os.environ.pop(k, None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_cli(self, *extra):
+        rp.main(["run", "--tasks", self.tasks, "--results", self.results,
+                 "--scratch", os.path.join(self.tmp, "scratch"),
+                 "--claude-cmd", sys.executable, FAKE] + list(extra))
+        return {r["arm"]: r for r in rp.read_jsonl(self.results)}
+
+    def test_pair_pass_and_fail(self):
+        os.environ["FAKE_MODE"] = "per-model:sonnet=pass,opus=outside"
+        res = self.run_cli()
+        self.assertTrue(res["sonnet"]["passed"])
+        self.assertEqual(res["sonnet"]["paths_touched"], ["src/calc.py"])
+        self.assertEqual(res["sonnet"]["reported_models"], ["claude-sonnet-test"])
+        self.assertEqual(res["sonnet"]["tokens"], {"input": 10, "output": 20, "cache_read": 30, "cache_write": 40})
+        self.assertFalse(res["opus"]["passed"])
+        self.assertFalse(res["opus"]["inside_allowed"])
+        self.assertEqual(res["opus"]["done_when_exit"], 0)
+        wt = subprocess.run(["git", "worktree", "list"], cwd=self.repo, capture_output=True, text=True).stdout
+        self.assertEqual(len(wt.strip().splitlines()), 1, "a worktree was added to the source repo")
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "scratch")), [], "checkouts not removed")
+        self.assertTrue(os.path.exists(os.path.join(self.data, "arms", "T01-sonnet.diff")))
+
+    def test_flags_passed_to_claude(self):
+        os.environ["FAKE_MODE"] = "pass"
+        self.run_cli()
+        argv = json.loads(open(self.log).readline())["argv"]
+        self.assertEqual(argv[argv.index("--max-turns") + 1], "60")
+        self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
+        self.assertEqual(argv[argv.index("--disallowedTools") + 1], "WebFetch,WebSearch,Agent")
+
+    def test_write_to_source_repo_stops_batch(self):
+        os.environ["FAKE_MODE"] = "escape"
+        os.environ["FAKE_REPO"] = self.repo
+        try:
+            with self.assertRaises(SystemExit):
+                self.run_cli()
+        finally:
+            os.environ.pop("FAKE_REPO", None)
+        rows = rp.read_jsonl(self.results)
+        self.assertEqual(len(rows), 1, "batch did not stop after the first arm")
+        self.assertTrue(rows[0]["source_repo_changed"])
+
+    def test_branch_and_commit_stay_in_scratch(self):
+        os.environ["FAKE_MODE"] = "branch"
+        res = self.run_cli()
+        self.assertTrue(res["sonnet"]["passed"])
+        self.assertFalse(res["sonnet"]["source_repo_changed"])
+        self.assertEqual(res["sonnet"]["paths_touched"], ["src/calc.py"])
+        refs = subprocess.run(["git", "for-each-ref", "refs/heads"], cwd=self.repo,
+                              capture_output=True, text=True).stdout
+        self.assertNotIn("fix1", refs)
+
+    def test_clean_arm_leaves_source_repo_unchanged(self):
+        os.environ["FAKE_MODE"] = "pass"
+        res = self.run_cli()
+        self.assertFalse(res["sonnet"]["source_repo_changed"])
+        self.assertFalse(res["opus"]["source_repo_changed"])
+
+    def test_test_file_edit_fails(self):
+        os.environ["FAKE_MODE"] = "edit_test"
+        res = self.run_cli()
+        self.assertFalse(res["sonnet"]["test_files_unchanged"])
+        self.assertFalse(res["sonnet"]["passed"])
+
+    def test_wrong_fix_fails(self):
+        os.environ["FAKE_MODE"] = "wrong"
+        res = self.run_cli()
+        self.assertNotEqual(res["sonnet"]["done_when_exit"], 0)
+        self.assertFalse(res["sonnet"]["passed"])
+
+    def test_limit_is_not_run(self):
+        os.environ["FAKE_MODE"] = "limit"
+        res = self.run_cli()
+        self.assertEqual(res["sonnet"]["status"], "not_run")
+        self.assertIsNone(res["sonnet"]["done_when_exit"])
+
+    def test_timeout_is_cut_off(self):
+        os.environ["FAKE_MODE"] = "sleep"
+        res = self.run_cli("--wall-limit", "2")
+        self.assertEqual(res["sonnet"]["status"], "completed")
+        self.assertTrue(res["sonnet"]["cut_off"])
+        self.assertFalse(res["sonnet"]["passed"])
+
+    def test_draw_logged_before_first_arm(self):
+        os.environ["FAKE_MODE"] = "pass"
+        self.run_cli()
+        first = json.loads(open(self.log).readline())
+        self.assertIn('"T01"', first["draws_seen"])
+        draws = rp.read_jsonl(os.environ["FAKE_DRAWS"])
+        self.assertEqual(len(draws), 1)
+        self.assertEqual(sorted(draws[0]["order"]), sorted(rp.ARMS))
+
+    def test_resume_skips_done_arms(self):
+        os.environ["FAKE_MODE"] = "pass"
+        rp.append_jsonl(self.results, done(arm="sonnet"))
+        rp.append_jsonl(os.environ["FAKE_DRAWS"], {"task_id": "T01", "order": ["sonnet", "opus"]})
+        self.run_cli()
+        rows = rp.read_jsonl(self.results)
+        self.assertEqual([r["arm"] for r in rows], ["sonnet", "opus"])
+        self.assertEqual(len(open(self.log).readlines()), 1)
+        self.run_cli()
+        self.assertEqual(len(rp.read_jsonl(self.results)), 2)
+
+    def test_brief_hash_mismatch_stops(self):
+        with open(self.brief, "a") as f:
+            f.write("changed\n")
+        with self.assertRaises(SystemExit):
+            self.run_cli()
+
+    def test_packets_blind(self):
+        os.environ["FAKE_MODE"] = "pass"
+        self.run_cli()
+        out = os.path.join(self.data, "packets")
+        chosen = rp.make_packets(rp.read_jsonl(self.tasks), rp.read_jsonl(self.results), 3,
+                                 os.path.join(self.data, "arms"), out, random.Random(1))
+        self.assertEqual(chosen, ["T01"])
+        with open(os.path.join(out, "T01-packet.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertNotIn("sonnet", text.lower())
+        self.assertNotIn("opus", text.lower())
+        with open(os.path.join(out, "MAPPING-do-not-open.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        self.assertEqual(sorted(m["T01"].values()), sorted(rp.ARMS))
+
+
+if __name__ == "__main__":
+    unittest.main()
