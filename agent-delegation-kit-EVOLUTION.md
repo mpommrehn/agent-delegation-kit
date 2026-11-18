@@ -902,6 +902,30 @@ compaction also fires after about an hour idle, so a mechanical pre-compaction c
 confessed that it normalized the two finding lists while knowing which model wrote which, an instance of the blinding
 leak the reviewers had flagged.
 
+## 2026-11-10 to 11-17 (bf9f1c8d, close): which Fable answers, and a session that ran long
+
+The last stretch of this session settled a routing question the eval plan depends on. The owner wanted the newly
+released Fable 5.2 for the prospective-layer re-think. The dispatcher first claimed that `--model fable` did not reach
+5.2, because no transcript showed 5.2. The owner pointed out that his own Fable session had sent no message yet, so it
+had left no transcript, and its banner read "Fable 5.2". The claim rested on an empty result with no positive control.
+It was confessed and logged as a trivial error (ERR3), the first error the owner called rather than the session.
+The owner then had the dispatcher launch a dummy Fable task to see which model answered. A subagent asked for "fable"
+from an Opus session ran 5.1 (the model field in two transcripts), while a main session started on Fable ran 5.2. The
+rule written for later stages was that any stage needing 5.2 tells the owner to start that session on Fable himself.
+Two days later, on a newer Claude Code, another session found that both routes reach 5.2 and pinned the alias in user
+settings (ADK-171), which retired that rule. The lesson is that a model-routing fact has a version stamp, and the
+capture tool must record the model the API reports, not the alias requested (ADK-172).
+
+The owner also confirmed the subscription situation: the higher plan for about one more month, then possibly the base
+plan, so designs and quotas are to be planned for the base plan (ALL-129). The edit recording this went into the shared
+agent instructions file just before the owner froze that file on this machine until a restructured version arrives
+from the reference machine. A wanted change now goes into the register instead.
+
+What did not work: this session was kept open across a week after its formal close on 11-10, long after the
+thresholds in the session-hygiene rules. Later work happened in other sessions, which overtook its status notes (the
+Fable rule above). Keeping a closed session open for small follow-ups costs context and memory, and its notes
+go stale while it sits.
+
 ## 2026-11-10 (6ad62f18): revising the eval-system design
 
 Goal, from the session brief: turn the eval-system design draft into the approved design by applying the merged
