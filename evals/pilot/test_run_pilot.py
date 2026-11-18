@@ -118,6 +118,68 @@ class Table(unittest.TestCase):
         self.assertIn("not run", md)
 
 
+class Transcript(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.wt = os.path.join(self.home, "runs", "T01-opus")
+        self.d = rp.transcript_dir(self.wt, self.home)
+        os.makedirs(self.d)
+
+    def tearDown(self):
+        shutil.rmtree(self.home, ignore_errors=True)
+
+    def write(self, name, lines):
+        with open(os.path.join(self.d, name), "w", encoding="utf-8", newline="\n") as f:
+            for e in lines:
+                f.write(json.dumps(e) + "\n")
+
+    @staticmethod
+    def msg(mid, model, out):
+        return {"type": "assistant", "message": {"id": mid, "model": model, "usage": {
+            "input_tokens": 1, "output_tokens": out, "cache_read_input_tokens": 100,
+            "cache_creation_input_tokens": 10}}}
+
+    def test_dir_name(self):
+        self.assertTrue(os.path.basename(self.d).endswith("-runs-T01-opus"))
+        self.assertNotIn(":", os.path.basename(self.d))
+
+    def test_dedupes_streamed_blocks_and_sums(self):
+        m1 = self.msg("a", "claude-opus-test", 5)
+        self.write("s.jsonl", [m1, m1, self.msg("b", "claude-opus-test", 7), {"type": "user"}])
+        u = rp.transcript_usage(self.wt, 0, self.home)
+        self.assertEqual(u["api_calls"], 2)
+        self.assertEqual(u["tokens"], {"input": 2, "output": 12, "cache_read": 200, "cache_write": 20})
+        self.assertEqual(u["main"], "claude-opus-test")
+
+    def test_ignores_transcripts_older_than_the_run(self):
+        self.write("old.jsonl", [self.msg("x", "claude-old", 50)])
+        os.utime(os.path.join(self.d, "old.jsonl"), (1000, 1000))
+        self.write("new.jsonl", [self.msg("y", "claude-new", 3)])
+        u = rp.transcript_usage(self.wt, 2000, self.home)
+        self.assertEqual(u["models"], ["claude-new"])
+
+    def test_no_transcript(self):
+        self.assertIsNone(rp.transcript_usage(os.path.join(self.home, "nowhere"), 0, self.home))
+
+
+class CostCell(unittest.TestCase):
+    def test_cut_off_run_has_no_cost_not_zero(self):
+        tasks = [{"task_id": "T1", "repo_path": "r"}]
+        rows = [{"task_id": "T1", "arm": "sonnet", "status": "completed", "passed": True,
+                 "cost_usd": 2.0, "turns": 4, "wall_s": 60, "arm_model": "s"},
+                {"task_id": "T1", "arm": "opus", "status": "completed", "passed": True,
+                 "cost_usd": None, "turns": 9, "wall_s": 1200, "arm_model": "o", "cut_off": True}]
+        s = rp.summarize(tasks, rows)
+        self.assertEqual(s["per_arm"]["sonnet"]["cost"], 2.0)
+        self.assertIsNone(s["per_arm"]["opus"]["cost"])
+        self.assertIn("no cost reported", rp.render_table(tasks, rows))
+
+    def test_later_completed_row_replaces_earlier(self):
+        rows = [{"task_id": "T1", "arm": "opus", "status": "completed", "turns": None},
+                {"task_id": "T1", "arm": "opus", "status": "completed", "turns": 26}]
+        self.assertEqual(rp.pairs(rows)["T1"]["opus"]["turns"], 26)
+
+
 class ScratchCheck(unittest.TestCase):
     def test_refuses_under_instruction_file(self):
         d = tempfile.mkdtemp()

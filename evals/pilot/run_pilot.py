@@ -147,6 +147,48 @@ def usage_summary(result_json):
     return models, main, tok
 
 
+def transcript_dir(worktree, home=None):
+    """Claude Code keeps a session's transcript under ~/.claude/projects/<cwd, every
+    non-alphanumeric character replaced by '-'>. It survives a run killed at the wall limit."""
+    name = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(worktree))
+    return os.path.join(home or os.path.expanduser("~"), ".claude", "projects", name)
+
+
+def transcript_usage(worktree, since, home=None):
+    """Tokens, model and API calls from the transcripts written since `since` (epoch s).
+    Streaming writes one line per content block, so assistant lines are deduplicated by
+    message id. Returns None when there is no transcript."""
+    d = transcript_dir(worktree, home)
+    if not os.path.isdir(d):
+        return None
+    msgs = {}
+    for fn in sorted(os.listdir(d)):
+        p = os.path.join(d, fn)
+        if not fn.endswith(".jsonl") or os.path.getmtime(p) < since:
+            continue
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                m = e.get("message") or {}
+                if e.get("type") == "assistant" and m.get("id") and m.get("usage"):
+                    msgs[m["id"]] = (m.get("model") or "?", m["usage"])
+    if not msgs:
+        return None
+    tok = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+    out_by_model = {}
+    for model, u in msgs.values():
+        tok["input"] += u.get("input_tokens", 0)
+        tok["output"] += u.get("output_tokens", 0)
+        tok["cache_read"] += u.get("cache_read_input_tokens", 0)
+        tok["cache_write"] += u.get("cache_creation_input_tokens", 0)
+        out_by_model[model] = out_by_model.get(model, 0) + u.get("output_tokens", 0)
+    return {"api_calls": len(msgs), "tokens": tok, "models": sorted(out_by_model),
+            "main": max(out_by_model, key=out_by_model.get)}
+
+
 # ---------------------------------------------------------------- git helpers
 
 def git(args, cwd, check=True):
@@ -320,9 +362,18 @@ def run_arm(task, arm, cfg):
 
     status, cut_off, reason = classify(rj, rc, timed_out, changed, err)
     models, main, tok = usage_summary(rj)
+    tu = transcript_usage(wt, t0 - 5, cfg.get("home"))
+    # Turns and tokens come from the transcript for every arm, so a run cut off at the wall
+    # limit (no JSON) is counted the same way as one that finished. Turns = model API calls.
+    if tu:
+        models, main, tok = tu["models"], tu["main"], tu["tokens"]
     rec = dict(base, status=status, reason=reason, cut_off=cut_off, wall_s=wall,
                claude_exit=rc, reported_models=models, arm_model=main, tokens=tok,
-               cost_usd=(rj or {}).get("total_cost_usd"), turns=(rj or {}).get("num_turns"),
+               usage_source="transcript" if tu else ("json" if rj else "none"),
+               json_tokens=usage_summary(rj)[2] if rj else None,
+               json_turns=(rj or {}).get("num_turns"),
+               cost_usd=(rj or {}).get("total_cost_usd"),
+               turns=tu["api_calls"] if tu else (rj or {}).get("num_turns"),
                subtype=(rj or {}).get("subtype"), session_id=(rj or {}).get("session_id"),
                paths_touched=touched, test_files_unchanged=unchanged)
     if status == "completed":
@@ -336,7 +387,11 @@ def run_arm(task, arm, cfg):
                    passed=grade(done_exit, touched, task["allowed_paths"], unchanged))
     else:
         rec.update(done_when_exit=None, inside_allowed=None, passed=False)
-    rec["source_repo_changed"] = repo_state(repo) != repo_before
+    repo_after = repo_state(repo)
+    rec["source_repo_changed"] = repo_after != repo_before
+    if rec["source_repo_changed"]:
+        rec["source_repo_change"] = {k: [b, a] for k, b, a in
+                                     zip(("head", "refs", "status"), repo_before, repo_after) if a != b}
     rec["ended_at"] = now()
     append_jsonl(cfg["results"], rec)          # the moment the arm ends
     remove_checkout(wt)
@@ -406,13 +461,18 @@ def is_limit(rec):
     return rec.get("status") == "not_run" and str(rec.get("reason", "")).startswith("usage or rate limit")
 
 
+def mean(xs):
+    return sum(xs) / len(xs) if xs else None
+
+
 def pairs(results):
     """One row per task and arm: a completed row wins over any "not run" row (ADK-278 a:
     an arm stopped by the usage window is run again after a wait)."""
     by = {}
     for r in results:
         cur = by.setdefault(r["task_id"], {}).get(r["arm"])
-        if cur is None or cur.get("status") != "completed":
+        # a later completed row (a backfill of a cut-off run's usage) replaces an earlier one
+        if cur is None or cur.get("status") != "completed" or r.get("status") == "completed":
             by[r["task_id"]][r["arm"]] = r
     return by
 
@@ -430,7 +490,9 @@ def summarize(tasks, results):
         per_arm[arm] = {
             "n": n,
             "passed": sum(1 for r in rows if r.get("passed")),
-            "cost": (sum(r.get("cost_usd") or 0 for r in rows) / n) if n else None,
+            # a run cut off at the wall limit reports no cost: average over runs that have one
+            "cost": mean([r["cost_usd"] for r in rows if r.get("cost_usd") is not None]),
+            "cost_n": sum(1 for r in rows if r.get("cost_usd") is not None),
             "turns": (sum(r.get("turns") or 0 for r in rows) / n) if n else None,
             "wall": (sum(r.get("wall_s") or 0 for r in rows) / n) if n else None,
             "models": sorted({r.get("arm_model") or "?" for r in rows}),
@@ -458,7 +520,12 @@ def render_table(tasks, results, selection_rule="(selection rule: see notes)"):
         return "%d/%d (%.0f%%)" % (x["passed"], x["n"], 100.0 * x["passed"] / x["n"]) if x["n"] else "not run"
 
     def money(x):
-        return "$%.2f" % x["cost"] if x["cost"] is not None else "not run"
+        if not x["n"]:
+            return "not run"
+        if x["cost"] is None:
+            return "no cost reported (all %d cut off)" % x["n"]
+        note = "" if x["cost_n"] == x["n"] else " (over %d of %d; cut-off runs report no cost)" % (x["cost_n"], x["n"])
+        return "$%.2f%s" % (x["cost"], note)
 
     def turns(x):
         return "%.1f" % x["turns"] if x["turns"] is not None else "not run"
