@@ -365,7 +365,8 @@ def cmd_run(a):
         sys.exit("refusing: bash resolves to the WSL launcher; pass --bash")
     draws = os.path.join(data, "draws.jsonl")
     rng = random.SystemRandom()
-    done = {(r["task_id"], r["arm"]) for r in read_jsonl(a.results)}
+    # A usage-limit "not run" is not done: a resumed batch runs that arm again (ADK-278 a).
+    done = {(r["task_id"], r["arm"]) for r in read_jsonl(a.results) if not is_limit(r)}
     for t in tasks:
         if sha256_file(t["brief_file"]) != t["brief_sha256"]:
             sys.exit("brief sha256 mismatch for %s" % t["task_id"])
@@ -384,6 +385,13 @@ def cmd_run(a):
             if (t["task_id"], arm) in done:
                 continue
             rec = run_arm(t, arm, cfg)
+            tries = 0
+            while is_limit(rec) and tries < a.limit_tries:
+                tries += 1
+                print("%s %s hit the usage window; waiting %d s (try %d of %d)"
+                      % (t["task_id"], arm, a.limit_wait, tries, a.limit_tries), flush=True)
+                time.sleep(a.limit_wait)
+                rec = run_arm(t, arm, cfg)
             print("%s %s %s passed=%s %s" % (t["task_id"], arm, rec["status"], rec.get("passed"),
                                             rec.get("reason", "")), flush=True)
             if rec.get("source_repo_changed"):
@@ -394,10 +402,18 @@ def cmd_run(a):
 
 # ---------------------------------------------------------------- table
 
+def is_limit(rec):
+    return rec.get("status") == "not_run" and str(rec.get("reason", "")).startswith("usage or rate limit")
+
+
 def pairs(results):
+    """One row per task and arm: a completed row wins over any "not run" row (ADK-278 a:
+    an arm stopped by the usage window is run again after a wait)."""
     by = {}
     for r in results:
-        by.setdefault(r["task_id"], {})[r["arm"]] = r
+        cur = by.setdefault(r["task_id"], {}).get(r["arm"])
+        if cur is None or cur.get("status") != "completed":
+            by[r["task_id"]][r["arm"]] = r
     return by
 
 
@@ -419,11 +435,12 @@ def summarize(tasks, results):
             "wall": (sum(r.get("wall_s") or 0 for r in rows) / n) if n else None,
             "models": sorted({r.get("arm_model") or "?" for r in rows}),
         }
-    not_run = [(r["task_id"], r["arm"], r.get("reason", "")) for r in results
-               if r.get("status") == "not_run"]
+    not_run = [(tid, arm, r.get("reason", "")) for tid, arms in by.items()
+               for arm, r in arms.items() if r.get("status") == "not_run"]
+    limit_waits = sum(1 for r in results if is_limit(r))
     repos = len({t["repo_path"] for t in tasks})
     return {"tasks": len(tasks), "complete": complete, "incomplete": incomplete,
-            "repos": repos, "per_arm": per_arm, "not_run": not_run}
+            "repos": repos, "per_arm": per_arm, "not_run": not_run, "limit_waits": limit_waits}
 
 
 def _label(arm, s):
@@ -541,6 +558,9 @@ def main(argv=None):
     r.add_argument("--bash")
     r.add_argument("--claude-cmd", nargs="+", help="command for claude (default: claude on PATH)")
     r.add_argument("--wall-limit", type=int, default=WALL_LIMIT_S)
+    r.add_argument("--limit-wait", type=int, default=1800,
+                   help="seconds to wait after a usage-limit stop before running the arm again")
+    r.add_argument("--limit-tries", type=int, default=8)
     r.set_defaults(fn=cmd_run)
     t = sub.add_parser("table")
     t.add_argument("--tasks", required=True)

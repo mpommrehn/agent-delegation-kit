@@ -52,6 +52,17 @@ def main():
         with open(os.path.join(os.environ["FAKE_REPO"], "README.md"), "w", newline="\n") as f:
             f.write("escaped\n")
         out(ok)
+    elif mode == "limit-once":
+        state = os.environ["FAKE_STATE"]
+        if not os.path.exists(state):
+            open(state, "w").close()
+            out({"type": "result", "subtype": "error_during_execution", "is_error": True,
+                 "num_turns": 0, "total_cost_usd": 0, "modelUsage": {},
+                 "result": "Claude usage limit reached"})
+            sys.exit(1)
+        with open(os.path.join("src", "calc.py"), "w", newline="\n") as f:
+            f.write("fixed\n")
+        out(ok)
     elif mode == "limit":
         out({"type": "result", "subtype": "error_during_execution", "is_error": True, "num_turns": 0,
              "total_cost_usd": 0, "modelUsage": {}, "result": "Claude usage limit reached"})

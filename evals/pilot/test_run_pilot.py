@@ -253,9 +253,33 @@ class EndToEnd(unittest.TestCase):
         self.assertNotEqual(res["sonnet"]["done_when_exit"], 0)
         self.assertFalse(res["sonnet"]["passed"])
 
+    def test_limit_waits_then_runs_again(self):
+        os.environ["FAKE_MODE"] = "limit-once"
+        os.environ["FAKE_STATE"] = os.path.join(self.data, "fake.state")
+        try:
+            self.run_cli("--limit-wait", "0")
+        finally:
+            os.environ.pop("FAKE_STATE", None)
+        rows = rp.read_jsonl(self.results)
+        self.assertEqual(len(rows), 3, "one not-run row, then both arms completed")
+        self.assertEqual(rows[0]["status"], "not_run")
+        by = rp.pairs(rows)
+        self.assertTrue(all(by["T01"][a]["status"] == "completed" for a in rp.ARMS))
+        s = rp.summarize(rp.read_jsonl(self.tasks), rows)
+        self.assertEqual(s["complete"], ["T01"])
+        self.assertEqual(s["not_run"], [])
+        self.assertEqual(s["limit_waits"], 1)
+
+    def test_limit_tries_are_capped(self):
+        os.environ["FAKE_MODE"] = "limit"
+        self.run_cli("--limit-wait", "0", "--limit-tries", "2")
+        rows = rp.read_jsonl(self.results)
+        self.assertEqual(len(rows), 6, "3 tries per arm, then the batch moves on")
+        self.assertEqual(rp.summarize(rp.read_jsonl(self.tasks), rows)["incomplete"], ["T01"])
+
     def test_limit_is_not_run(self):
         os.environ["FAKE_MODE"] = "limit"
-        res = self.run_cli()
+        res = self.run_cli("--limit-tries", "0")
         self.assertEqual(res["sonnet"]["status"], "not_run")
         self.assertIsNone(res["sonnet"]["done_when_exit"])
 
