@@ -100,10 +100,20 @@ def inside_allowed(paths, allowed_prefixes):
     return True
 
 
-def grade(done_exit, touched, allowed_prefixes, test_files_unchanged):
-    """Pass = done-when exits 0, every touched path is allowed, test files untouched."""
-    return (done_exit == 0 and inside_allowed(touched, allowed_prefixes)
+def grade(done_exit, touched, allowed_prefixes, test_files_unchanged, cut_off=False):
+    """Pass = the run ended on its own (not cut off at the turn cap or the wall limit: the
+    brief says such a run is completed, "not passed"), done-when exits 0, every touched
+    path is allowed, test files untouched."""
+    return (not cut_off and done_exit == 0 and inside_allowed(touched, allowed_prefixes)
             and bool(test_files_unchanged))
+
+
+def is_pass(r):
+    """The pass rule applied to a stored row, so rows written by an older runner (which
+    let a cut-off run pass) are judged by the same rule as new ones."""
+    return (r.get("status") == "completed" and not r.get("cut_off")
+            and r.get("done_when_exit") == 0 and bool(r.get("inside_allowed"))
+            and bool(r.get("test_files_unchanged")))
 
 
 def classify(result_json, returncode, timed_out, worktree_changed, stderr_text=""):
@@ -377,14 +387,10 @@ def run_arm(task, arm, cfg):
                subtype=(rj or {}).get("subtype"), session_id=(rj or {}).get("session_id"),
                paths_touched=touched, test_files_unchanged=unchanged)
     if status == "completed":
-        dw = run_with_limit(cfg["bash_cmd"] + [task["done_when"]], wt, "",
-                            int(task.get("done_when_timeout_s", 600)))
-        done_exit = dw[0] if not dw[3] else -1
-        with open(stem + ".done-when.txt", "w", encoding="utf-8", newline="\n") as f:
-            f.write("exit=%s timed_out=%s\n--- stdout\n%s\n--- stderr\n%s\n" % (dw[0], dw[3], dw[1], dw[2]))
+        done_exit = run_done_when(cfg, task, wt, stem + ".done-when.txt")
         allowed_ok = inside_allowed(touched, task["allowed_paths"])
         rec.update(done_when_exit=done_exit, inside_allowed=allowed_ok,
-                   passed=grade(done_exit, touched, task["allowed_paths"], unchanged))
+                   passed=grade(done_exit, touched, task["allowed_paths"], unchanged, cut_off))
     else:
         rec.update(done_when_exit=None, inside_allowed=None, passed=False)
     repo_after = repo_state(repo)
@@ -396,6 +402,71 @@ def run_arm(task, arm, cfg):
     append_jsonl(cfg["results"], rec)          # the moment the arm ends
     remove_checkout(wt)
     return rec
+
+
+def bash_env(bash_path):
+    """The environment a done-when command runs in. Git for Windows' bash.exe started from
+    outside Git Bash has no /usr/bin on PATH, so tail, sed and grep are missing; put the
+    bash's own folder (and Git's mingw64/bin) first. A no-op elsewhere."""
+    env = os.environ.copy()
+    d = os.path.dirname(os.path.abspath(bash_path)) if os.path.isabs(bash_path) else ""
+    extra = [p for p in (d, os.path.normpath(os.path.join(d, "..", "..", "mingw64", "bin")) if d else "")
+             if p and os.path.isdir(p)]
+    if extra:
+        env["PATH"] = os.pathsep.join(extra + [env.get("PATH", "")])
+    return env
+
+
+def preflight_bash(cfg):
+    """Refuse to start if the done-when shell lacks the tools graders use (2026-11-17: a batch
+    launched from PowerShell graded with no tail or sed, and a real fix scored as a fail)."""
+    r = subprocess.run(cfg["bash_cmd"] + ["command -v tail sed grep >/dev/null"],
+                       capture_output=True, env=cfg["bash_env"])
+    if r.returncode != 0:
+        sys.exit("refusing: the done-when shell has no tail, sed or grep on PATH")
+
+
+def run_done_when(cfg, task, wt, out_path):
+    dw = run_with_limit(cfg["bash_cmd"] + [task["done_when"]], wt, "",
+                        int(task.get("done_when_timeout_s", 600)), env=cfg["bash_env"])
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("exit=%s timed_out=%s\n--- stdout\n%s\n--- stderr\n%s\n" % (dw[0], dw[3], dw[1], dw[2]))
+    return dw[0] if not dw[3] else -1
+
+
+def cmd_regrade(a):
+    """Re-run the done-when of completed arms from their saved diffs: a fresh clone at the
+    start commit, the arm's diff applied, the grader run again. Appends a row per arm with
+    regraded=true; pairs() then takes it. Used once, for rows graded without tail and sed."""
+    tasks = {t["task_id"]: t for t in read_jsonl(a.tasks)}
+    data = os.path.dirname(os.path.abspath(a.results))
+    bash = a.bash or shutil.which("bash") or "bash"
+    cfg = {"bash_cmd": [bash, "-c"], "bash_env": bash_env(bash)}
+    preflight_bash(cfg)
+    scratch = os.path.abspath(a.scratch)
+    by = pairs(read_jsonl(a.results))
+    for tid in a.only:
+        t = tasks[tid]
+        for arm in ARMS:
+            r = by.get(tid, {}).get(arm)
+            if not r or r.get("status") != "completed":
+                print(tid, arm, "skipped: no completed row", flush=True)
+                continue
+            stem = os.path.join(data, "arms", "%s-%s" % (tid, arm))
+            wt = os.path.join(scratch, "regrade-%s-%s" % (tid, arm))
+            make_checkout(t["repo_path"], t["start_commit"], wt)
+            try:
+                if os.path.getsize(stem + ".diff"):
+                    git(["apply", "--binary", "--whitespace=nowarn", os.path.abspath(stem + ".diff")], wt)
+                done_exit = run_done_when(cfg, t, wt, stem + ".done-when.regrade.txt")
+            finally:
+                remove_checkout(wt)
+            new = dict(r, done_when_exit=done_exit, regraded=True, regraded_at=now(),
+                       regrade_reason=a.reason,
+                       passed=grade(done_exit, r.get("paths_touched") or [], t["allowed_paths"],
+                                    r.get("test_files_unchanged"), r.get("cut_off")))
+            append_jsonl(a.results, new)
+            print(tid, arm, "regraded: exit", done_exit, "passed", new["passed"], flush=True)
 
 
 def cmd_run(a):
@@ -418,6 +489,8 @@ def cmd_run(a):
            "wall_limit": a.wall_limit}
     if os.name == "nt" and "system32" in cfg["bash_cmd"][0].lower():
         sys.exit("refusing: bash resolves to the WSL launcher; pass --bash")
+    cfg["bash_env"] = bash_env(cfg["bash_cmd"][0])
+    preflight_bash(cfg)
     draws = os.path.join(data, "draws.jsonl")
     rng = random.SystemRandom()
     # A usage-limit "not run" is not done: a resumed batch runs that arm again (ADK-278 a).
@@ -489,7 +562,11 @@ def summarize(tasks, results):
         n = len(rows)
         per_arm[arm] = {
             "n": n,
-            "passed": sum(1 for r in rows if r.get("passed")),
+            "passed": sum(1 for r in rows if is_pass(r)),
+            "cut_off": sum(1 for r in rows if r.get("cut_off")),
+            # reported beside the rate, never in it: the grader passed on the state the run
+            # had reached when it was killed
+            "cut_off_green": sum(1 for r in rows if r.get("cut_off") and r.get("done_when_exit") == 0),
             # a run cut off at the wall limit reports no cost: average over runs that have one
             "cost": mean([r["cost_usd"] for r in rows if r.get("cost_usd") is not None]),
             "cost_n": sum(1 for r in rows if r.get("cost_usd") is not None),
@@ -500,7 +577,8 @@ def summarize(tasks, results):
     not_run = [(tid, arm, r.get("reason", "")) for tid, arms in by.items()
                for arm, r in arms.items() if r.get("status") == "not_run"]
     limit_waits = sum(1 for r in results if is_limit(r))
-    repos = len({t["repo_path"] for t in tasks})
+    # by repository name: a prospective task runs from a scratch clone of the same repository
+    repos = len({os.path.basename(t["repo_path"].rstrip("/\\")) for t in tasks})
     return {"tasks": len(tasks), "complete": complete, "incomplete": incomplete,
             "repos": repos, "per_arm": per_arm, "not_run": not_run, "limit_waits": limit_waits}
 
@@ -509,7 +587,18 @@ def _label(arm, s):
     return "/".join(s["models"]) if s["models"] else arm
 
 
-def render_table(tasks, results, selection_rule="(selection rule: see notes)"):
+def subset_line(label, tasks, results, ids):
+    """One notes line: pass rate per arm over the complete pairs among `ids`."""
+    sub = [t for t in tasks if t["task_id"] in ids]
+    if not sub:
+        return None
+    s = summarize(sub, results)
+    rates = "; ".join("%s %d/%d" % (a, s["per_arm"][a]["passed"], s["per_arm"][a]["n"]) for a in ARMS)
+    return "- %s (%s; %d complete pairs): %s" % (label, ", ".join(t["task_id"] for t in sub),
+                                                  len(s["complete"]), rates)
+
+
+def render_table(tasks, results, selection_rule="(selection rule: see notes)", fails_at_start=()):
     s = summarize(tasks, results)
     pa = s["per_arm"]
 
@@ -546,9 +635,24 @@ def render_table(tasks, results, selection_rule="(selection rule: see notes)"):
              "- One machine: every run on the same PC.",
              "- Arms are named by the model each run reported, not the alias requested.",
              "- Incomplete pairs: " + (", ".join(s["incomplete"]) if s["incomplete"] else "none"),
+             "- A run cut off at the turn cap or the wall limit counts as not passed, whatever its "
+             "done-when says. Cut off, per arm: " + "; ".join(
+                 "%s %d of %d (done-when green at the cut-off: %d)"
+                 % (a, pa[a]["cut_off"], pa[a]["n"], pa[a]["cut_off_green"]) for a in ARMS),
              ]
     for tid, arm, reason in s["not_run"]:
         lines.append("  - %s %s not run: %s" % (tid, arm, reason))
+    extra = [subset_line("Pass rate over the tasks whose grader fails at the start commit, the only "
+                         "ones that can separate the arms on passing", tasks, results, set(fails_at_start)),
+             subset_line("Replays of past work (source 1)", tasks, results,
+                         {t["task_id"] for t in tasks if t.get("source") == 1}),
+             subset_line("New, test-first work (source 3)", tasks, results,
+                         {t["task_id"] for t in tasks if t.get("source") == 3})]
+    lines += [x for x in extra if x]
+    regraded = sorted({(r["task_id"], r["arm"]) for r in results if r.get("regraded")})
+    if regraded:
+        lines.append("- Regraded from the saved diff (grader re-run; the run itself unchanged): "
+                     + ", ".join("%s %s" % x for x in regraded))
     lines += ["", "## Per task", "", "| Task | Arm (reported) | Status | Passed | Cost | Turns | Wall s | Cut off |",
               "|---|---|---|---|---|---|---|---|"]
     by = pairs(results)
@@ -559,17 +663,100 @@ def render_table(tasks, results, selection_rule="(selection rule: see notes)"):
                 lines.append("| %s | %s | missing | | | | | |" % (t["task_id"], arm))
                 continue
             lines.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
-                t["task_id"], r.get("arm_model") or arm, r["status"], r.get("passed"),
+                t["task_id"], r.get("arm_model") or arm, r["status"], is_pass(r),
                 "" if r.get("cost_usd") is None else "$%.2f" % r["cost_usd"],
                 r.get("turns"), r.get("wall_s"), r.get("cut_off")))
     return "\n".join(lines) + "\n"
 
 
+def median_range(xs, fmt, unit=""):
+    """'9 min (3 to 20)': the median, then the range; the unit once, after the median."""
+    xs = sorted(x for x in xs if x is not None)
+    if not xs:
+        return "none reported"
+    n = len(xs)
+    med = xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
+    return "%s%s (%s to %s)" % (fmt(med), unit, fmt(xs[0]), fmt(xs[-1]))
+
+
+def run_mark(r):
+    """One cell of the per-task grid."""
+    if not r:
+        return "missing"
+    if r.get("status") != "completed":
+        return "not run"
+    if r.get("cut_off"):
+        return "cut off (checker green)" if r.get("done_when_exit") == 0 else "cut off"
+    return "pass" if is_pass(r) else "fail"
+
+
+def render_model_table(tasks, results, caption, fails_at_start=(), overread_line=None):
+    """The layout proposed on the Mac (2026-11-17) with Boardy's changes: one row per model; pass as a
+    count over the tasks that fail at the start commit, the rest in the notes; median and range for
+    cost, turns and wall time; a per-task grid; overread as one line, with direction."""
+    by = pairs(results)
+    s = summarize(tasks, results)
+    complete = s["complete"]
+    head_ids = [t for t in complete if t in set(fails_at_start)] if fails_at_start else list(complete)
+    free_ids = [t for t in complete if t not in head_ids]
+    lines = [caption, "",
+             "| Model (as the run reported it) | Pass, tasks not already passing | Cost per task | Turns | Wall time |",
+             "|---|---|---|---|---|"]
+    for arm in ARMS:
+        rows = [by[t][arm] for t in complete]
+        head = [by[t][arm] for t in head_ids]
+        model = "/".join(sorted({r.get("arm_model") or arm for r in rows})) or arm
+        lines.append("| %s | %d of %d | %s | %s | %s |" % (
+            model, sum(1 for r in head if is_pass(r)), len(head),
+            median_range([r.get("cost_usd") for r in rows], lambda v: "$%.2f" % v),
+            median_range([r.get("turns") for r in rows], lambda v: "%d" % round(v)),
+            median_range([r.get("wall_s") for r in rows], lambda v: "%d" % round(v / 60.0), " min")))
+    lines += ["", "Cost, turns and wall time: median over the %d complete pairs, range in brackets. "
+              "Cost is what each run reported; a run cut off at the time limit reports none and is left "
+              "out of the cost median." % len(complete), ""]
+    lines.append(overread_line or "Blind overread of 3 pairs: (owner, after 2026-11-18 16:00)")
+    lines += ["", "## Every task", "",
+              "| Task | Kind | Checker fails at start | %s | %s | Only one passed |" % ARMS,
+              "|---|---|---|---|---|---|"]
+    kinds = {1: "replay", 2: "replay (commit)", 3: "new, test-first"}
+    for t in tasks:
+        tid = t["task_id"]
+        marks = [run_mark(by.get(tid, {}).get(a)) for a in ARMS]
+        passed = [a for a in ARMS if is_pass(by.get(tid, {}).get(a) or {})]
+        lines.append("| %s | %s | %s | %s | %s | %s |" % (
+            tid, kinds.get(t.get("source"), "?"), "yes" if tid in set(fails_at_start) else "no",
+            marks[0], marks[1], passed[0] if len(passed) == 1 else ""))
+    lines += ["", "Notes:", ""]
+    if free_ids:
+        lines.append("- Tasks whose checker already passes before any change (%s), left out of the pass "
+                     "column: %s." % (", ".join(free_ids), "; ".join(
+                         "%s %d of %d" % (a, sum(1 for t in free_ids if is_pass(by[t][a])), len(free_ids))
+                         for a in ARMS)))
+    pa = s["per_arm"]
+    lines.append("- A run cut off at the time limit (20 minutes, 60 turns, not stated in the briefs) counts "
+                 "as not passed. Cut off: " + "; ".join(
+                     "%s %d (checker green at the cut-off: %d)" % (a, pa[a]["cut_off"], pa[a]["cut_off_green"])
+                     for a in ARMS) + ".")
+    if s["incomplete"]:
+        lines.append("- Incomplete pairs, not counted: " + ", ".join(s["incomplete"]) + ".")
+    regraded = sorted({(r["task_id"], r["arm"]) for r in results if r.get("regraded")})
+    if regraded:
+        lines.append("- Checker re-run from the saved change after a grading-environment fault: "
+                     + ", ".join("%s %s" % x for x in regraded) + ".")
+    return "\n".join(lines) + "\n"
+
+
 def cmd_table(a):
     tasks = read_jsonl(a.tasks)
+    results = read_jsonl(a.results)
     rule = open(a.selection_rule, encoding="utf-8").read().strip() if a.selection_rule else "(not given)"
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-        f.write(render_table(tasks, read_jsonl(a.results), rule))
+        f.write(render_table(tasks, results, rule, a.fails_at_start or ()))
+    if a.model_rows_out:
+        overread = open(a.overread_line, encoding="utf-8").read().strip() if a.overread_line else None
+        with open(a.model_rows_out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(render_model_table(tasks, results, a.caption or "PILOT", a.fails_at_start or (), overread))
+            f.write("- Selection rule: " + rule + "\n")
 
 
 # ---------------------------------------------------------------- packets
@@ -603,12 +790,68 @@ def make_packets(tasks, results, n, artifacts, out_dir, rng):
             f.write("\n".join(parts) + "\n")
     with open(os.path.join(out_dir, "MAPPING-do-not-open.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(mapping, f, indent=2)
+    sheet = ["# Overread marks (PILOT)", "",
+             "For each output: would you accept this change as the task done? Answer yes, no or unsure",
+             "after the colon. Then the minutes the pair took. Do not open MAPPING-do-not-open.json.", ""]
+    for tid in chosen:
+        sheet += ["%s A: " % tid, "%s B: " % tid, "%s minutes: " % tid, ""]
+    with open(os.path.join(out_dir, "OVERREAD-MARKS.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(sheet))
     return chosen
+
+
+MARK_LINE = re.compile(r"^(T\d+) ([AB]):\s*(yes|no|unsure)\s*$", re.I)
+MIN_LINE = re.compile(r"^(T\d+) minutes:\s*(\d+(?:\.\d+)?)\s*$", re.I)
+
+
+def overread_summary(marks_text, mapping, results):
+    """Compare the owner's blind verdicts with the script's: how many runs changed, in which
+    direction, and minutes per pair."""
+    by = pairs(results)
+    verdicts, minutes = {}, []
+    for line in marks_text.splitlines():
+        m = MARK_LINE.match(line.strip())
+        if m:
+            verdicts[(m.group(1), m.group(2).upper())] = m.group(3).lower()
+        m = MIN_LINE.match(line.strip())
+        if m:
+            minutes.append(float(m.group(2)))
+    judged = generous = strict = unsure = 0
+    for (tid, label), v in verdicts.items():
+        r = by[tid][mapping[tid][label]]
+        if v == "unsure":
+            unsure += 1
+            continue
+        judged += 1
+        if is_pass(r) and v == "no":
+            generous += 1
+        elif not is_pass(r) and v == "yes":
+            strict += 1
+    pairs_n = len({tid for tid, _ in verdicts})
+    mins = median_range(minutes, lambda x: "%g" % x) if minutes else "not recorded"
+    return ("Blind overread of %d pairs: changed the checker's verdict on %d of %d runs "
+            "(too generous %d, too strict %d; unsure %d); minutes per pair %s."
+            % (pairs_n, generous + strict, judged, generous, strict, unsure, mins))
+
+
+def cmd_overread(a):
+    with open(a.mapping, encoding="utf-8") as f:
+        mapping = json.load(f)
+    with open(a.marks, encoding="utf-8") as f:
+        line = overread_summary(f.read(), mapping, read_jsonl(a.results))
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(line + "\n")
+    print(line)
 
 
 def cmd_packets(a):
     data = os.path.dirname(os.path.abspath(a.results))
-    chosen = make_packets(read_jsonl(a.tasks), read_jsonl(a.results), a.pairs,
+    tasks = read_jsonl(a.tasks)
+    for t in tasks:                      # a relative brief path is relative to the task list
+        t["brief_file"] = os.path.join(os.path.dirname(os.path.abspath(a.tasks)), t["brief_file"])
+    if a.draw_from:                      # draw only among these tasks (e.g. the ones that fail at start)
+        tasks = [t for t in tasks if t["task_id"] in set(a.draw_from)]
+    chosen = make_packets(tasks, read_jsonl(a.results), a.pairs,
                           os.path.join(data, "arms"), a.out, random.SystemRandom())
     print("packets written for:", ", ".join(chosen))
 
@@ -634,13 +877,32 @@ def main(argv=None):
     t.add_argument("--results", required=True)
     t.add_argument("--out", required=True)
     t.add_argument("--selection-rule", help="file holding the selection rule, word for word")
+    t.add_argument("--fails-at-start", nargs="*", help="task IDs whose grader fails at the start commit")
+    t.add_argument("--model-rows-out", help="also write the one-row-per-model layout here")
+    t.add_argument("--caption")
+    t.add_argument("--overread-line", help="file holding the overread line (from the overread command)")
+    o = sub.add_parser("overread")
+    o.add_argument("--results", required=True)
+    o.add_argument("--marks", required=True)
+    o.add_argument("--mapping", required=True)
+    o.add_argument("--out", required=True)
+    o.set_defaults(fn=cmd_overread)
     t.set_defaults(fn=cmd_table)
     k = sub.add_parser("packets")
     k.add_argument("--tasks", required=True)
     k.add_argument("--results", required=True)
     k.add_argument("--pairs", type=int, default=3)
     k.add_argument("--out", required=True)
+    k.add_argument("--draw-from", nargs="*", help="task IDs the pairs are drawn from")
     k.set_defaults(fn=cmd_packets)
+    g = sub.add_parser("regrade")
+    g.add_argument("--tasks", required=True)
+    g.add_argument("--results", required=True)
+    g.add_argument("--scratch", required=True)
+    g.add_argument("--only", nargs="+", required=True)
+    g.add_argument("--bash")
+    g.add_argument("--reason", required=True)
+    g.set_defaults(fn=cmd_regrade)
     a = p.parse_args(argv)
     a.fn(a)
 

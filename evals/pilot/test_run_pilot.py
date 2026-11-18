@@ -23,8 +23,11 @@ def git(args, cwd):
 
 
 def done(status="completed", passed=True, cost=1.0, turns=10, wall=60.0, model="m", tid="T01", arm="sonnet"):
+    # the fields the pass rule reads: a passing row has a green grader inside its paths
     return {"task_id": tid, "arm": arm, "status": status, "passed": passed, "cost_usd": cost,
-            "turns": turns, "wall_s": wall, "arm_model": model, "reason": "" if status == "completed" else "limit"}
+            "turns": turns, "wall_s": wall, "arm_model": model, "reason": "" if status == "completed" else "limit",
+            "cut_off": False, "done_when_exit": 0 if passed else 1, "inside_allowed": True,
+            "test_files_unchanged": True}
 
 
 class Grading(unittest.TestCase):
@@ -112,6 +115,60 @@ class Table(unittest.TestCase):
         self.assertIn("S 1/2 (50%)", md)
         self.assertIn("O $4.00", md)
         self.assertNotIn("| a |", md)
+
+    def test_model_rows_layout(self):
+        tasks = [{"task_id": "T01", "repo_path": "a", "source": 1}, {"task_id": "T02", "repo_path": "a", "source": 1},
+                 {"task_id": "T03", "repo_path": "b", "source": 3}]
+        rows = [done(tid="T01", arm="sonnet", passed=True, cost=1.0, turns=10, wall=120, model="S"),
+                done(tid="T01", arm="opus", passed=False, cost=3.0, turns=20, wall=240, model="O"),
+                done(tid="T02", arm="sonnet", passed=True, cost=2.0, turns=30, wall=600, model="S"),
+                done(tid="T02", arm="opus", passed=True, cost=5.0, turns=40, wall=300, model="O"),
+                done(tid="T03", arm="sonnet", passed=False, cost=4.0, turns=50, wall=60, model="S"),
+                dict(done(tid="T03", arm="opus", passed=True, cost=None, turns=60, wall=1200, model="O"),
+                     cut_off=True)]
+        md = rp.render_model_table(tasks, rows, "PILOT CAPTION", fails_at_start=["T01", "T03"])
+        self.assertIn("| S | 1 of 2 | $2.00 ($1.00 to $4.00) | 30 (10 to 50) | 2 min (1 to 10) |", md)
+        self.assertIn("| O | 0 of 2 | $4.00 ($3.00 to $5.00) |", md)        # cut-off run has no cost
+        self.assertIn("| T01 | replay | yes | pass | fail | sonnet |", md)
+        self.assertIn("| T03 | new, test-first | yes | fail | cut off (checker green) |  |", md)
+        self.assertIn("already passes before any change (T02), left out of the pass column: sonnet 1 of 1; opus 1 of 1", md)
+
+    def test_overread_direction(self):
+        rows = [done(tid="T01", arm="sonnet", passed=True), done(tid="T01", arm="opus", passed=False),
+                done(tid="T02", arm="sonnet", passed=True), done(tid="T02", arm="opus", passed=True)]
+        mapping = {"T01": {"A": "opus", "B": "sonnet"}, "T02": {"A": "sonnet", "B": "opus"}}
+        marks = "T01 A: yes\nT01 B: no\nT01 minutes: 6\n\nT02 A: unsure\nT02 B: yes\nT02 minutes: 10\n"
+        line = rp.overread_summary(marks, mapping, rows)
+        self.assertEqual(line, "Blind overread of 2 pairs: changed the checker's verdict on 2 of 3 runs "
+                               "(too generous 1, too strict 1; unsure 1); minutes per pair 8 (6 to 10).")
+
+    def test_packets_write_a_marks_sheet(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            arms_dir = os.path.join(tmp, "arms")
+            os.makedirs(arms_dir)
+            brief = os.path.join(tmp, "b.md")
+            open(brief, "w").write("brief\n")
+            for a in rp.ARMS:
+                open(os.path.join(arms_dir, "T01-%s.diff" % a), "w").write("diff\n")
+            tasks = [{"task_id": "T01", "repo_path": "r", "brief_file": brief}]
+            rows = [done(tid="T01", arm=a) for a in rp.ARMS]
+            rp.make_packets(tasks, rows, 1, arms_dir, os.path.join(tmp, "out"), random.Random(1))
+            sheet = open(os.path.join(tmp, "out", "OVERREAD-MARKS.md")).read()
+            self.assertIn("T01 A: \nT01 B: \nT01 minutes: ", sheet)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_repos_counted_by_name_and_subset_line(self):
+        tasks = [{"task_id": "T01", "repo_path": "C:/x/kit", "source": 1},
+                 {"task_id": "T02", "repo_path": "C:/scratch/prospective/kit", "source": 3}]
+        rows = [done(tid="T01", arm="sonnet", passed=True), done(tid="T01", arm="opus", passed=False),
+                done(tid="T02", arm="sonnet", passed=True), done(tid="T02", arm="opus", passed=True)]
+        self.assertEqual(rp.summarize(tasks, rows)["repos"], 1)
+        md = rp.render_table(tasks, rows, "RULE", fails_at_start=["T01"])
+        self.assertIn("fails at the start commit, the only ones that can separate the arms on passing "
+                      "(T01; 1 complete pairs): sonnet 1/1; opus 0/1", md)
+        self.assertIn("New, test-first work (source 3) (T02; 1 complete pairs): sonnet 1/1; opus 1/1", md)
 
     def test_empty_results(self):
         md = rp.render_table(self.tasks, [])
@@ -286,6 +343,53 @@ class EndToEnd(unittest.TestCase):
         rows = rp.read_jsonl(self.results)
         self.assertEqual(len(rows), 1, "batch did not stop after the first arm")
         self.assertTrue(rows[0]["source_repo_changed"])
+
+    def test_regrade_from_saved_diff(self):
+        os.environ["FAKE_MODE"] = "pass"
+        self.run_cli()
+        # break the recorded grade, as a missing tool would have
+        rows = rp.read_jsonl(self.results)
+        for r in rows:
+            r.update(passed=False, done_when_exit=127)
+        open(self.results, "w").close()
+        for r in rows:
+            rp.append_jsonl(self.results, r)
+        rp.main(["regrade", "--tasks", self.tasks, "--results", self.results,
+                 "--scratch", os.path.join(self.tmp, "scratch"), "--only", "T01", "--reason", "test"])
+        by = rp.pairs(rp.read_jsonl(self.results))
+        self.assertTrue(by["T01"]["sonnet"]["regraded"])
+        self.assertTrue(by["T01"]["sonnet"]["passed"])
+        self.assertEqual(by["T01"]["opus"]["done_when_exit"], 0)
+
+    def test_cut_off_run_is_not_a_pass_even_when_green(self):
+        self.assertFalse(rp.grade(0, ["src/a.py"], ["src/"], True, cut_off=True))
+        self.assertTrue(rp.grade(0, ["src/a.py"], ["src/"], True, cut_off=False))
+        old_row = {"status": "completed", "cut_off": True, "done_when_exit": 0, "inside_allowed": True,
+                   "test_files_unchanged": True, "passed": True}       # as the old runner wrote it
+        self.assertFalse(rp.is_pass(old_row))
+        tasks = [{"task_id": "T1", "repo_path": "r"}]
+        rows = [dict(old_row, task_id="T1", arm="opus", turns=26, wall_s=1200, cost_usd=None),
+                dict(old_row, task_id="T1", arm="sonnet", cut_off=False, turns=21, wall_s=719, cost_usd=0.47)]
+        s = rp.summarize(tasks, rows)
+        self.assertEqual((s["per_arm"]["opus"]["passed"], s["per_arm"]["opus"]["cut_off_green"]), (0, 1))
+        self.assertEqual(s["per_arm"]["sonnet"]["passed"], 1)
+        self.assertIn("counts as not passed", rp.render_table(tasks, rows))
+
+    def test_timeout_row_is_not_passed_end_to_end(self):
+        os.environ["FAKE_MODE"] = "sleep"
+        res = self.run_cli("--wall-limit", "2")
+        self.assertTrue(res["sonnet"]["cut_off"])
+        self.assertFalse(res["sonnet"]["passed"])
+        self.assertFalse(rp.is_pass(res["sonnet"]))
+
+    def test_preflight_refuses_a_shell_without_tools(self):
+        cfg = {"bash_cmd": [sys.executable, "-c", "import sys; sys.exit(1)"], "bash_env": None}
+        with self.assertRaises(SystemExit):
+            rp.preflight_bash(cfg)
+
+    def test_bash_env_puts_the_bash_folder_first(self):
+        env = rp.bash_env(sys.executable)
+        self.assertTrue(env["PATH"].startswith(os.path.dirname(sys.executable)))
 
     def test_branch_and_commit_stay_in_scratch(self):
         os.environ["FAKE_MODE"] = "branch"
