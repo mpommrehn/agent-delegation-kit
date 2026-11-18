@@ -867,6 +867,42 @@ spot-check of items marked fine (to measure misses, not only flags).
 A read-only transcript study over the 32 sessions that dispatched kit agents
 is running. Nothing built yet.
 
+## 2026-11-09, session 6116bb65: where the session registry came from (written 2026-11-17)
+
+Written eight days late, at the close of the session, from its transcript and the files it left. Its main work was
+elsewhere (a check for replies that one of the working root's hooks had missed); the registry was planned alongside.
+
+Goal, in the owner's words: "I want you to plan a better way and place to save session IDs. I lose them when something
+causes an accidental exit from a Claude session in a terminal window, and then I can't see the 'resume' claude session
+ID. I also want a date and time of session start and end-of-session status, so I can look at any open terminal windows
+with Claude Code sessions and see how old they are, and relate the transcript to the project status."
+
+The owner amended the first plan the same day: name each session's projects at the top of its transcript; show a
+notice for sessions that closed without a clean exit; stop accidental exits ("it's too easy to hit Escape and exit
+from Claude Code!"); and make it work the same on any machine, with a look at each machine's sessions over SSH.
+
+What the amendments changed:
+- One install for every machine, from this kit, registered at the user level so it runs wherever a session starts.
+  Each machine logs only its own sessions, because a session can only be resumed where it ran; `sessions` answers
+  locally or over SSH. No merged cross-machine view: the owner asked to look, not to merge.
+- The projects go into the session's first line and its name (the documented `sessionTitle`); a hook cannot edit
+  the first line of the transcript itself.
+- No keybinding can stop an accidental exit (vendor documentation, read 11-09): Ctrl+C and Ctrl+D are reserved and
+  already need a second press, and a single Esc is documented never to exit. So the guard became a launcher, `cc`,
+  that keeps the window open after any exit and offers resume with one key.
+- Exits by key count as unfinished in the notice: the documented end reasons do not separate an accidental exit by
+  key from a deliberate one, so a notice that looked only for crashes would miss the most common case.
+
+Finding: Claude Code keeps one small, undocumented file per live process (session ID, folder, start time, busy or
+idle). That day it listed 7 open sessions, the oldest open since 10-22. It is used as a secondary source only.
+
+Decisions, owner, 11-09: the registry (ALL-096), the launcher (ALL-102), and the order (ALL-097): decision IDs by
+project first, then this registry, then the Mac install. The registry maps folders to projects through the code table
+that the decision-ID work added to the working root's register.
+
+Next: session ba39343c built the registry the same evening (next entry). As of 11-17 it is neither installed nor
+committed; the folder is untracked here, and the hygiene test flags it (ADK-128).
+
 ## 2026-11-09, session ba39343c: session registry (draft)
 
 Goal, from the owner's brief: always know which projects a Claude Code session touches, when it started, whether it
@@ -1104,3 +1140,26 @@ days. That belongs in the capture tool, which does not exist yet.
 ## 2026-11-13, session 79d5edad (from another project): a reviewer outside the repository
 
 A session in another project dispatched `reviewer` for a narrative review of an evolution log before that repository went public. The review was good: it found a heading-and-date mix, a stale runbook header and undefined terms that the writing session had passed over. But the agent started in the working root, which is not a git repository, and reported that it could not tell tracked files from ignored ones. The owner chose to fold the lesson into the kit (ADK-177): the brief template's Context now says to name the repository's absolute path and run git from there, failures.md gains F13, and the brief is kept, generalized, as `examples/reviewer-brief-narrative-review.md`. Committed, not pushed.
+
+## 2026-11-17/18 (5525030d): the pilot pair table, and what running it taught
+
+**Goal, in the owner's words via the other machine's brief:** "we want to write up the methodology and show a pilot project", with a results table whose headers were fixed "before you run anything". Sonnet 5.5 against Opus 5.5 on script-graded tasks, all pilot data, one machine, due the next afternoon.
+
+**Questions put and answered before the first run:** the headless arms load no user or project settings, so the owner's interactive hooks do not add turns to the measurement (ADK-264 a); arms get Read, Edit, Write, Glob, Grep and Bash, with web tools and subagents denied (ADK-265 a); a 60-turn cap (ADK-266 a). The session-registry install was held until after the batch so the harness would not change mid-pilot.
+
+**What was built:** `evals/pilot/run_pilot.py`, a plain script the batch runs under, so it does not depend on an interactive session. Pair by pair, with the arm order drawn and logged before the first arm, one appended result line per arm, grading by the task's done-when command plus an allowed-paths check, and a table renderer. 49 tests, each new safety test shown to fail against a broken copy.
+
+**Findings that changed the design, in the order they surfaced:**
+- Briefs tell the arm to create branches, and a git worktree shares branches with its source repository; arms run in private clones with no remote instead.
+- Arms are not sandboxed, so a guard stops the batch if a source repository's HEAD, branches or status change. It fired once, falsely, on the dispatcher's own commit during a run.
+- A run killed at the time limit leaves no result JSON; turns, tokens and the reported model come from the session transcript for every arm.
+- The usage window could have ended the batch silently; a limit-stopped arm now waits and runs again (ADK-278 a).
+- Selection took all 9 qualifying past dispatches, but 4 already pass their checker before any change (ADK-267 a: keep them, report the rest separately).
+- The batch, launched from PowerShell, graded with no tail, sed or grep on PATH, so a real fix scored as a fail. Fixed, with a preflight that refuses such a shell, and the affected runs regraded from their saved diffs rather than rerun.
+- The first grading rule let a run killed at the time limit pass. The brief says such a run is "not passed"; the other machine's review caught it, not the tests. Fixed. Thinking it through exposed that no brief states the 20-minute limit, and one says "about 90 minutes", so the pass rate partly measures speed under an untold deadline. The owner chose to keep the rule and report it as a learning (ADK-281 a).
+
+**New work alongside the replays (ADK-279 a):** two test-first tasks, whose briefs and failing acceptance tests were written by a Fable 5.2 agent, a model that is neither arm, after the owner asked how to keep the dispatcher's model out of what an arm is graded on. 3 of 48 open items qualified under a written rule; 2 were taken.
+
+**Presentation:** the other machine proposed one row per model with medians and ranges, and Boardy added: lead with the tasks not already passing, show the per-task grid, and give the overread's direction. Both layouts render from one results file; which goes out is ADK-282.
+
+**Outcome:** 22 runs, none lost. The tables, 3 blind overread packets with a marks sheet, a methods facts sheet and a list of 17 learnings for the next phase went to the other machine. Nothing pushed.
