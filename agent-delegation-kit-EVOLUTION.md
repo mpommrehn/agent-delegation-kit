@@ -1163,3 +1163,20 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Presentation:** the other machine proposed one row per model with medians and ranges, and Boardy added: lead with the tasks not already passing, show the per-task grid, and give the overread's direction. Both layouts render from one results file; which goes out is ADK-282.
 
 **Outcome:** 22 runs, none lost. The tables, 3 blind overread packets with a marks sheet, a methods facts sheet and a list of 17 learnings for the next phase went to the other machine. Nothing pushed.
+
+## 2026-11-18 (35ce9583): the pre-registration and its proofs go public on their own branch
+
+**Goal, from the other machine's note, confirmed by the owner:** "publish the three pre-registration versions and their OpenTimestamps proofs on one new branch, so the owner's post can link them." The standing hold on pushing was lifted "for exactly one commit on one new branch".
+
+**Why a separate branch:** the write-up says the pre-registration was timestamped before any confirmatory pair. A reader can check that only if the files and proofs are public. `main` still waits for the history rewrite, so the files went out on `prereg-public`, cut from the public `main`, with nothing else on it.
+
+**Questions and answers:** the session restated the note and listed what did not line up (the hold was lifted only through the note; the proofs sat outside the repository, so a folder had to be chosen). The owner confirmed the task and the exception. The folder `evals/prereg/` was the session's choice.
+
+**Findings:**
+- The proofs had been pending since 2026-11-12. All three upgraded and verified: Bitcoin block 975620, attested 2026-11-12. The three versions were stamped hours apart and still share a block, because a calendar server folds pending commitments into one transaction.
+- Verification ran in lite-client mode: block headers from public explorers, no local node. The README says so.
+- The repository checks text out with LF everywhere, so a clone gives the stamped bytes and no extra attributes file was needed. The file fetched back from the public branch has the stamped hash.
+
+**Built and verified:** one commit, seven files: three versions, three proofs, a README with each SHA-256 and the verify commands. Leak scan clean on all of them before the commit and again in the pre-push hook. 225 tests pass. The diff against the public `main` lists only those seven files.
+
+**Left out:** `main` and its held commits, pilot data, task lists, results, and any post. No pre-registration file was edited.
