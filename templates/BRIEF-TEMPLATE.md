@@ -83,6 +83,13 @@ scratchpad, unless the repo already keeps evidence files; if it does, name
 that directory. An evidence file inside a repo that does not expect one gets
 swept into a commit by the next `git add -A`.
 
+**Dates and times.** Every date or time you report, in the evidence file, in a
+document or in a note for another machine, states its time zone: UTC first,
+local time in brackets. A claim that one thing happened before or after
+another names both times. A tool that prints a bare date is printing it in
+some zone; find out which before you repeat it (a published timestamp read as
+2026-11-12 in local time was 2026-11-13 in UTC, 2026-11-18).
+
 **Git.** Commit on your worktree branch only. Never push, merge, rebase, amend
 or tag. The session that dispatched you integrates, after reading the diff
 and the evidence.
