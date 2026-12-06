@@ -1190,3 +1190,13 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Last step of the session:** asked what data in hand nothing used, the session listed nine items; the one that mattered was that the pilot's blind overread had not been marked, and that nothing recorded the state of the blind files before marking, although the pre-registration promises exactly that for confirmatory pairs. The owner chose to hash and timestamp first and mark later. A log of the hashes of the three overread packets, the two outputs of the second pilot pair, both label mappings (hashed unopened) and both blank marks sheets was written at 2026-11-19 03:16 UTC and timestamped. The blind files went to the other machine for marking; the mappings stayed behind. If the marks are not done before the posts, the posts say the pilot was graded by script only.
 
 **Resumed an hour later:** the other machine relayed the owner's request for a record of the attesting block, to cite in the posts, and his understanding that a single block holds all the timestamps. The record showed that is not exact: each proof holds four attestations, from four calendar servers, in three blocks, and the pattern is the same for all three versions. What is true, and what the record says, is that every version is attested by block 975620. The block data was read from two public explorers, which agree, and the parent block turned out to carry a later header time than its child, so the record tells readers not to quote the time to the second. With the owner's word, a third commit put the record and the raw client output on the public branch; the open pull request picked it up. Pushback: the session recommended a fresh session for this because of its own length; the owner chose to finish here.
+
+## 2026-12-05, session 10d9b3b8 (PC, Opus 5.5): no session links in cloud-session commits
+
+**Goal, in the owner's words:** "We need to turn off those commit links for cloud sessions. ... I actually need that to be applied to all my repos."
+
+**Finding that shaped it:** a subagent read the Claude Code docs. Cloud sessions read only the repository's committed `.claude/settings.json`, not the user's own settings, and there is no account-wide switch. Sessions spanning several repositories ignore that file. The other machine had said the setting goes in two places; its note named one, so the question went back to it rather than being guessed.
+
+**Built:** one commit adding `.claude/settings.json` with `attribution.sessionUrl` false. Suite unchanged (one known failure on an untracked folder).
+
+**Held:** not pushed. The owner's word: no push of this repository until the planned history clean-up is done.
