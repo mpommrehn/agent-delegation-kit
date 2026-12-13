@@ -1214,3 +1214,5 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Built:** one commit. The private project that gave the kit its first real run is now "the monitoring project" throughout, its example brief and field notes are renamed, and three links follow. The lessons are word for word; names, paths and one argument name are stand-ins, and the example brief says so. The check for the old names lives outside this repository, because a list of them in a public test would defeat the purpose. It was shown failing on a copy with one name planted.
 
 **Left out:** history, and any push. `evals/prereg/` was not touched.
+
+**Next morning, same session:** the owner asked that the example brief's code names and quoted log lines become stand-ins too, since the real ones could be searched for. A second commit does that; the brief's header says so. The public web archive still refused the session's requests, so saving the twelve pages stays with the owner.
