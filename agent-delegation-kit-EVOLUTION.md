@@ -248,7 +248,7 @@ listed as not verified since the plan was written, with a fallback ready
 needed on this machine and has been struck from the status document.
 
 **V2, and a correction to the plan.** The brief wanted a named type dispatched
-from the monitoring project directory, to settle whether a session launched two
+from the monitoring project's directory, to settle whether a session launched two
 levels down finds a user-level definition. A subagent dispatched from the kit's
 own session would have inherited the wrong directory and settled nothing, so
 V2 ran as a headless session actually launched in the monitoring project's directory,
@@ -1200,3 +1200,17 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Built:** one commit adding `.claude/settings.json` with `attribution.sessionUrl` false. Suite unchanged (one known failure on an untracked folder).
 
 **Held:** not pushed. The owner's word: no push of this repository until the planned history clean-up is done.
+
+## 2026-12-12, session c87e2ecd (PC, Fable 5.2): a private project gets a neutral name, and the proofs are checked first
+
+**Goal, in the owner's words:** "carefully sanitize ... The MANDATORY priority in ANYTHING touching that whole repo is to preserve the timestamped proof."
+
+**Asked and answered:** how wide (the owner: every file, both file names, the commit messages); in what order (the owner: evidence first, then the files as they stand today, then history only at a separate word); whether anything already published limits the work (the owner: no).
+
+**Finding that shaped it:** the proofs attest file bytes, not commits, so they survive any change that leaves the pre-registration files alone. What a history change would cost is the host's own record of when those files were published. So the first step was to copy that record and the nine files aside, and to run the client on all three proofs again: each still returns block 975620.
+
+**Second finding:** the host's folder and file pages carry the repository's whole top-level file list, so saving them to a public web archive would have fixed an old file name there for good. The session had told the owner the opposite and corrected it before anything was sent. Only the raw files, the pull request page and two API pages were put forward for archiving.
+
+**Built:** one commit. The private project that gave the kit its first real run is now "the monitoring project" throughout, its example brief and field notes are renamed, and three links follow. The lessons are word for word; names, paths and one argument name are stand-ins, and the example brief says so. The check for the old names lives outside this repository, because a list of them in a public test would defeat the purpose. It was shown failing on a copy with one name planted.
+
+**Left out:** history, and any push. `evals/prereg/` was not touched.

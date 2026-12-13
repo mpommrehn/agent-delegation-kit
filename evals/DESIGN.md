@@ -226,7 +226,7 @@ Real acceptance: on the monitoring project's commit that shipped the 0.7.3 miss,
 the output names the dashboard line that mirrors the regex, and on three
 ordinary commits it reports a handful of
 lines or fewer. The co-occurrence rule is untested; D2f's first step is to
-measure it, and a result that misses line 402 is a finding to report, not to
+measure it, and a result that misses that line is a finding to report, not to
 tune until it passes.
 
 ## D3: enforcement hooks

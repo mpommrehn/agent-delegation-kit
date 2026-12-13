@@ -1,6 +1,6 @@
 # Field notes: the kit's first real `executor` and `reviewer` run
 
-Written 2026-09-19 by the monitoring-project session that used them (session X, monitor
+Written 2026-09-19 by the monitoring-project session that used them (session X, release
 0.7.3). For a later session working *on* the kit. Nothing here has been applied
 to the kit -- these are findings and proposals, and the decisions are Mark's.
 

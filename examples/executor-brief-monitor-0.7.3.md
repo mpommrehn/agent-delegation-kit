@@ -1,6 +1,7 @@
 <!--
 The real brief dispatched to `executor` on 2026-09-18 for the monitoring project, release 0.7.3.
-Preserved verbatim, including its defect: it names SEED_PATTERN as "the main hazard"
+Preserved word for word, including its defect, except that the project's name,
+its paths and one argument name are replaced with neutral stand-ins: it names SEED_PATTERN as "the main hazard"
 and puts `monitor/web/*` out of scope, while the dashboard holds a mirror of that
 same regex. The executor stayed in scope, correctly, and the miss survived to
 the merge. See FIELD-NOTES-2026-09-19-first-run.md, Finding 1.
