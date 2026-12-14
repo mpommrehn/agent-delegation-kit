@@ -1236,3 +1236,27 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Left out:** the history step itself, which waits for a fresh session as already decided, and the merge of the kept branch, which waits for its eval gate.
 
 **Slip on record:** the session told the owner it had removed the word "draft" from this entry's heading when the edit had not matched; the heading went into the first commit unchanged and was fixed in a second one. The claim was made from the command, not from the result.
+
+## 2026-12-13, session 63b28325 (PC, Fable 5.2): the history step is prepared, and stopped by the owner
+
+**Goal, in the owner's words:** "Read this and do the things. You have 15 min to ask me any questions, then I'll go to bed and you can continue."
+
+**What the session took that to mean:** complete the pending timestamp proofs, then run the history step on a scratch clone overnight and stop before the real repository, as the hand-over notes planned. It restated goal, constraints and done-when, and put four questions with a default for each if unanswered.
+
+**What happened instead:** the owner stopped the first rewrite command. One sentence in the session's report, that a stop condition "will not fire" because no instruction file had "a term hit", read to him as if the list of terms to remove might be missing. It was not: the list is kept outside the repository and had been read and used. He also said the four questions were not clear enough to answer, and that this step is too important to run while he sleeps: "we must get it right." The step now happens with him present.
+
+**Finding:** a check the session reported in its own shorthand cost the owner's confidence at the worst moment. A report to someone about to leave must name the thing it refers to in full, and a question meant to be answered in fifteen minutes must say what is being chosen, why it is a choice at all, and what each answer leads to. The session's defaults ("taken as the recommendation if unanswered") were also a way of proceeding on a critical step without an answer; the owner's stop was the right correction.
+
+**Verified before the stop:** no version of the instruction files in history contains a term (with a control that the search could match); the main branch's tip is clean and the three other branch tips are not, which settles an open point about the fourth branch; three commit messages need rewording; the three pending proofs were completed and verified on copies.
+
+**Built:** a scratch clone with the four branches and no remote, and two filter scripts. No branch was rewritten anywhere.
+
+**Correction the next morning:** the session had told the owner the stopped command never ran, on the strength of the refusal message. The disk said otherwise: the command had started, and on a throwaway copy of the scratch clone it had processed 23 of 78 commits before it was cut off. No branch had moved and the real repository was not involved, but the claim was made from the message, not from the result, the same slip the previous session recorded. A refused or interrupted command may have partly run; read the disk before reporting.
+
+**Dry run, read-only, the next morning:** a script computed in memory what the rewrite would produce for every commit, without rewriting anything. It answered three of the owner's questions with facts instead of guesses: which wordings the replacement table still misses (two identifiers and two unit abbreviations, in old versions only), that every commit gets a new identifier, and that no commit comes out empty, which removed the premise of one of the open choices. The owner settled five choices that morning from the reworded rows.
+
+**Left open, logged for the owner:** who writes replacement wording for old phrasings the table misses; how the three messages get their new text; where the report of the result lives; how the real repository takes the result; and three smaller points found while preparing (proof originals still marked pending, commit identifiers quoted in files that will no longer resolve, and two commits whose diffs may shrink to nothing).
+
+**Decided by the owner the next morning,** from the reworded choices: the session proposes each new replacement wording and he approves it before a rerun; the same table runs over the commit messages and he edits what reads badly; the report of the result stays a local page; the real repository gets the identical rewrite, proven equal to the rehearsal, after a fresh backup; quoted commit identifiers are corrected at the tip by one ordinary commit after publishing, not inside history, because a rewrite that changes only what it names is easier to check; the two clean-up commits stay and get titles that say what they now do. He also closed the oldest open eval question, after reading a page that showed the planned task bank had been a design and never a list, and added a requirement: track, month by month, how many jobs of each of the six kinds the eval mechanism has actually checked.
+
+**Committed at the owner's word,** not pushed. The entry was held as a draft overnight because he had asked that nothing more be done to the repository; the rehearsal clone is remade afterwards so it holds this commit too.
