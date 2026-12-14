@@ -1219,16 +1219,20 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 
 **That evening:** the archive answered again once the owner found the cause on his side. The session saved thirteen pages there and read each one back: the pull request page, the host's own record of it, the event feed with the branch-create and push times, a listing of the pre-registration folder, and the nine files, each of which hashes the same as the copy set aside. The archive refused the raw-file addresses, so the host's API form of the same files was used. The owner asked for a second, independent archive and saved four pages there by hand; one address failed because that archive drops the query part, and a tree address replaced it. A hash manifest of all the evidence was stamped with OpenTimestamps. He then decided the history step goes to a fresh session, on a scratch copy first.
 
-## 2026-12-13, session 640edb4f (PC, Fable 5.2): a kept branch turns out to hold unmerged work (draft)
+## 2026-12-13, session 640edb4f (PC, Fable 5.2): a kept branch turns out to hold unmerged work
 
 **Goal, in the owner's words:** "explain the implications of keeping the stale worktree branch ... I may have been thinking like a hoarder when I said Keep. pro/con/indifferent, please?"
 
-**Finding that shaped it:** the register said the branch's two commits had been merged. Git said otherwise: neither is an ancestor of main, and 41 of the 43 files they touch are absent from it. The branch is local and was never pushed, so the public repository is the same whichever way the choice goes. The session read this from git before answering; the register row alone would have made "delete" look free.
+**Finding that shaped it:** the session read the register row as saying the branch's two commits had been merged (a misreading, corrected below). Git showed they are not on main: neither is an ancestor of it, and 41 of the 43 files they touch are absent from it. The branch is local and was never pushed, so the public repository is the same whichever way the choice goes. The session read this from git before answering; the register row alone would have made "delete" look free.
 
 **Proposal:** keep the branch and carry it through the history step with the others, then decide merge or drop as an eval question afterwards. Alternatives put to the owner: merge it into main first (settles it, but lands ten-week-old eval code just before a public push), or delete it (the work would survive only in the pre-change backup).
 
-**Correction, and the decision:** the owner asked why the branch existed at all. Reading the design answered it and corrected the session: the register's "merged at eval gate 2 as designed" was a plan, not a past event, and the current eval design names this branch as work to merge after a rebase and a fresh suite run. It holds the brief parser and the per-round budget warning, which exists because an agent cannot count its own calls, so an overrun is a finding about the brief. The owner: "I remember this now, the reasons for the work, and they remain valid ... keep it and rewrite it with main. We want to implement this."
+**Correction, and the decision:** the owner asked why the branch existed at all. Reading the design answered it and corrected the session: the register's "merged in eval gate 2 as designed" was a plan, not a past event, and the current eval design names this branch as work to merge after a rebase and a fresh suite run. It holds the brief parser and the per-round budget warning, which exists because an agent cannot count its own calls, so an overrun is a finding about the brief. The owner: "I remember this now, the reasons for the work, and they remain valid ... keep it and rewrite it with main. We want to implement this."
 
-**Built:** nothing in the repository. A local page showing the branch's commits and diff, for the owner to read.
+**Also found:** a second local branch with one commit not on main, which the hand-over notes for the history step had not listed. The history step therefore covers four branches, two of them local only and not to be published.
 
-**Left out:** the history step itself, which waits for a fresh session as already decided.
+**Built:** no code. This entry, committed at the owner's word and not pushed, and a local page showing the branch's commits and diff for the owner to read. The suite was run before the commit: all passed except the one known case of an untracked file.
+
+**Left out:** the history step itself, which waits for a fresh session as already decided, and the merge of the kept branch, which waits for its eval gate.
+
+**Slip on record:** the session told the owner it had removed the word "draft" from this entry's heading when the edit had not matched; the heading went into the first commit unchanged and was fixed in a second one. The claim was made from the command, not from the result.
