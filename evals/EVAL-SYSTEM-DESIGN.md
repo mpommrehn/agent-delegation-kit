@@ -249,7 +249,7 @@ measurable.
 ### L1. Checks
 
 - Keep `check_run.py` and its D1/D2a checks. Merge D2b (orphan worktree
-  4aeb7be: brief parsing and the post-run budget WARN; verified by the
+  0648848: brief parsing and the post-run budget WARN; verified by the
   dispatcher on 2026-10-01, suite 255 passed) after a rebase onto main and a
   fresh suite run. Its open row is ADK-011.
 - Budgets are stated in turns, the unit of the agents' caps (finding U2).
@@ -495,6 +495,11 @@ note). Unverified until that check passes.
 **Planted-defect bank (finding U9).** Deferred. It is the costliest and least
 certain part. It is built only for a job class that has no usable history to
 replay; the owner decides when one exists.
+
+**Quick test for a new model.** The 11 pilot tasks of 2026-11-17 (nine replays of
+real briefs, two written test first) serve as the first, cheap check when a new
+model ships. All 11 are mechanical code, so they say nothing about the other five
+job classes.
 
 **Live blind pair (the control, fix item 20).** One live dispatch a week
 runs twice, the routed model and a challenger, graded blind. That is the

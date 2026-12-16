@@ -223,7 +223,7 @@ user-level memory, which is keyed to a different directory. An audit of that
 project's six earlier subagent transcripts found five on the top-tier model
 and one on Sonnet: the pattern this kit exists to end.
 
-**Session close.** Both repositories pushed (kit `552c9a0`, and the monitoring
+**Session close.** Both repositories pushed (kit `73c4551`, and the monitoring
 project), D: refreshed, status document updated. Closed at Mark's word at
 the context checkpoint. Verification (V1 to V3) is the first thing the next
 session does, from `STATUS.md`, before any monitoring-project work relies on the
@@ -1260,3 +1260,21 @@ A session in another project dispatched `reviewer` for a narrative review of an 
 **Decided by the owner the next morning,** from the reworded choices: the session proposes each new replacement wording and he approves it before a rerun; the same table runs over the commit messages and he edits what reads badly; the report of the result stays a local page; the real repository gets the identical rewrite, proven equal to the rehearsal, after a fresh backup; quoted commit identifiers are corrected at the tip by one ordinary commit after publishing, not inside history, because a rewrite that changes only what it names is easier to check; the two clean-up commits stay and get titles that say what they now do. He also closed the oldest open eval question, after reading a page that showed the planned task bank had been a design and never a list, and added a requirement: track, month by month, how many jobs of each of the six kinds the eval mechanism has actually checked.
 
 **Committed at the owner's word,** not pushed. The entry was held as a draft overnight because he had asked that nothing more be done to the repository; the rehearsal clone is remade afterwards so it holds this commit too.
+
+## 2026-12-16, session 63b28325 (PC, Fable 5.2): the history is rewritten and published
+
+**Goal, in the owner's words:** "This is a critical step and we must get it right."
+
+**What changed:** the private project behind the kit's first real run is a neutral stand-in in every version of every file and in every commit message, not only in the newest ones. This was done at the owner's request. The published history was replaced on 2026-12-16. **Commit IDs quoted before that date, in older versions of these files or anywhere else, are old ones;** the two still quoted in today's files are corrected in the commit that adds this entry.
+
+**What did not change:** the pre-registration files are the same bytes, so their timestamp proofs still verify. Every commit keeps its author and its dates. The newest version of every file was the same before and after.
+
+**How it was checked:** a script paired all 79 local commits, old with new, and confirmed that each file and message is exactly what the approved replacement table gives. The search for leftovers was also run on the old history, where it had to find something, and did. The rewrite was rehearsed on copies until it passed, and the real run gave the same commit IDs as the rehearsal. After publishing, a fresh clone made without signing in was searched again and the suite was run on it: 225 passed.
+
+**Decided by the owner on the way:** five replacement wordings, shown old against new; new messages for two commits whose old ones no longer matched their changes; and a separate yes for the rehearsal, for the real repository, and for publishing, which he ran himself.
+
+**What went wrong:** the first attempt to publish was refused, because the host has its own rule against overwriting the main branch. The session had checked its local guards and not the host's. Both branches were sent as one all-or-nothing push, so nothing was left half done. The owner switched the rule off, pushed, and switched it back on; the session confirmed it is active. Lesson: before handing someone a command for a remote system, read that system's own rules.
+
+**Also here:** the eval design now names the 11 pilot tasks as the quick test for a new model, as the owner decided on 2026-12-14.
+
+**Left out:** tracking how many jobs of each of the six kinds have been checked, month by month. That gets its own planning session.
